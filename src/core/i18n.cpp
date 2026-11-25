@@ -26,7 +26,7 @@ const char* const kStrings[static_cast<size_t>(Str::kCount)][3] = {
      "未检测到TF卡，插入后点击屏幕重试"},
 
     // Bookshelf.
-    {"Bookshelf", "Полка", "书架"},
+    {"Books", "Полка", "书架"},
     {"Sort by", "Сортировка", "排序方式"},
     {"Recent", "Недавние", "最近阅读"},
     {"Title", "Название", "书名"},

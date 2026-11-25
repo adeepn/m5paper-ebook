@@ -2,6 +2,7 @@
 
 #include <M5Unified.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -27,14 +28,25 @@ int IndexOf(const std::vector<std::string>& options, const std::string& value) {
   return 0;
 }
 
-Rect RightButton(const Rect& row, int fs) {
-  const int w = fs * 3;
+Rect RightButton(UiPainter& p, const Rect& row, const std::string& label) {
+  const int fs = p.font_size();
+  p.Prepare(label);
+  const int w = std::max(fs * 3, p.Width(label) + fs);
   const int h = static_cast<int>(fs * 1.8f);
   return Rect{row.right() - kRowPaddingX - w, row.center_y() - h / 2, w, h};
 }
 
 Rect RowBand(const Rect& button, const Rect& row) {
   return Rect{button.x, row.y, button.w, row.h};
+}
+
+// Row label ellipsized so it ends half a glyph before limit_x (the start of
+// a value drawn further right in the same row).
+void DrawRowLabelBefore(UiPainter& p, const Rect& row, const std::string& label,
+                        int limit_x) {
+  p.Prepare(label + "...");
+  const int max_w = limit_x - p.font_size() / 2 - (row.x + kRowPaddingX);
+  DrawRowLabel(p, row, Ellipsize(p.cache(), label, max_w));
 }
 
 }  // namespace
@@ -83,25 +95,27 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
       /*has_arrows=*/true);
   top += row_h;
 
-  language_row_.Draw(p, Rect{0, top, screen_w, row_h},
-                     core::LanguagePickerTitle(),
+  language_row_.Draw(p, Rect{0, top, screen_w, row_h}, "Language / 语言",
                      core::LanguageName(core::CurrentLanguage()),
                      /*has_arrows=*/true);
   top += row_h;
 
   const Rect lock_row{0, top, screen_w, row_h};
   const std::string lock_label = core::Tr(core::Str::kLockWallpaper);
-  p.Prepare(lock_label);
+  const std::string toggle_label =
+      core::Tr(s.lock_screen_enabled ? core::Str::kOn : core::Str::kOff);
+  p.Prepare(lock_label + toggle_label);
   p.Text(lock_label, kRowPaddingX, p.CenterY(lock_row.y, lock_row.h));
   const int toggle_h = static_cast<int>(fs * 1.8f);
+  const int toggle_w =
+      std::max(static_cast<int>(fs * 2.2f), p.Width(toggle_label) + fs);
   lock_toggle_ = Rect{kRowPaddingX + p.Width(lock_label) + fs / 2,
-                      lock_row.center_y() - toggle_h / 2,
-                      static_cast<int>(fs * 2.2f), toggle_h};
+                      lock_row.center_y() - toggle_h / 2, toggle_w, toggle_h};
   DrawToggle(p, lock_toggle_, s.lock_screen_enabled);
 
   const Rect file_row{0, lock_row.y + static_cast<int>(row_h * 0.9f), screen_w,
                       static_cast<int>(row_h * 0.8f)};
-  const Rect select = RightButton(file_row, fs);
+  const Rect select = RightButton(p, file_row, core::Tr(core::Str::kSelect));
   DrawButton(p, select, core::Tr(core::Str::kSelect));
   wallpaper_button_ = RowBand(select, file_row);
   std::string file = s.lock_screen_path;
@@ -117,30 +131,32 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   top = file_row.bottom();
 
   const Rect clean_row{0, top, screen_w, row_h};
-  DrawRowLabel(p, clean_row, core::Tr(core::Str::kExpiredRecords));
-  const Rect clean = RightButton(clean_row, fs);
+  const Rect clean = RightButton(p, clean_row, core::Tr(core::Str::kClean));
   DrawButton(p, clean, core::Tr(core::Str::kClean));
   clean_button_ = RowBand(clean, clean_row);
   const std::string expired_size = fonts::FormatBytes(expired_records_.bytes);
   p.Prepare(expired_size);
-  p.Text(expired_size, clean.x - fs / 2 - p.Width(expired_size),
-         p.CenterY(clean_row.y, clean_row.h));
+  const int expired_size_x = clean.x - fs / 2 - p.Width(expired_size);
+  p.Text(expired_size, expired_size_x, p.CenterY(clean_row.y, clean_row.h));
+  DrawRowLabelBefore(p, clean_row, core::Tr(core::Str::kExpiredRecords),
+                     expired_size_x);
   top += row_h;
 
   const Rect cache_row{0, top, screen_w, row_h};
-  DrawRowLabel(p, cache_row, core::Tr(core::Str::kFontCache));
-  const Rect cache_clean = RightButton(cache_row, fs);
+  const Rect cache_clean =
+      RightButton(p, cache_row, core::Tr(core::Str::kClean));
   DrawButton(p, cache_clean, core::Tr(core::Str::kClean));
   cache_button_ = RowBand(cache_clean, cache_row);
   const std::string size = fonts::FormatBytes(cache_usage_.total_bytes);
   p.Prepare(size);
-  p.Text(size, cache_clean.x - fs / 2 - p.Width(size),
-         p.CenterY(cache_row.y, cache_row.h));
+  const int size_x = cache_clean.x - fs / 2 - p.Width(size);
+  p.Text(size, size_x, p.CenterY(cache_row.y, cache_row.h));
+  DrawRowLabelBefore(p, cache_row, core::Tr(core::Str::kFontCache), size_x);
   top += row_h;
 
   const Rect guide_row{0, top, screen_w, row_h};
   DrawRowLabel(p, guide_row, core::Tr(core::Str::kUserGuide));
-  const Rect guide = RightButton(guide_row, fs);
+  const Rect guide = RightButton(p, guide_row, core::Tr(core::Str::kGuideRead));
   DrawButton(p, guide, core::Tr(core::Str::kGuideRead));
   guide_button_ = RowBand(guide, guide_row);
   const std::string version = std::string("v") + core::kFirmwareVersion;

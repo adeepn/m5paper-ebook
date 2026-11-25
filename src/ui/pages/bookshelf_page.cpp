@@ -134,24 +134,34 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   const int header_text_y = p.CenterY(0, header_h);
   const std::string title = core::Tr(core::Str::kBookshelf);
   p.Text(title, 20, header_text_y);
+  int left_end = 20 + p.Width(title);
   if (has_card) {
     if (!books.empty()) {
       const std::string count_str = std::to_string(books.size());
-      p.TextGray(count_str, 20 + p.Width(title) + 10, header_text_y,
-                 kInkSecondary);
+      p.TextGray(count_str, left_end + 10, header_text_y, kInkSecondary);
+      left_end += 10 + p.Width(count_str);
     }
     const std::string sort_label =
         book::BookshelfSortName(ctx.settings.bookshelf_sort);
     constexpr int kTriWidth = 12;
     constexpr int kTriGap = 8;
+    constexpr int kRegionGap = 16;
+    // Right edge is reserved for the battery indicator (text + icon).
+    constexpr int kBatteryReserve = 140;
     const int sort_total_w = p.Width(sort_label) + kTriGap + kTriWidth;
-    const int sort_text_x = screen_w / 2 - sort_total_w / 2;
+    const int sort_min_x = left_end + kRegionGap;
+    const int sort_max_x =
+        screen_w - 20 - kBatteryReserve - kRegionGap - sort_total_w;
+    const int sort_text_x =
+        std::min(std::max(screen_w / 2 - sort_total_w / 2, sort_min_x),
+                 sort_max_x);
     p.Text(sort_label, sort_text_x, header_text_y);
     const int tri_x = sort_text_x + p.Width(sort_label) + kTriGap;
     const int tri_cy = header_text_y + fs / 2 + 1;
     canvas.fillTriangle(tri_x, tri_cy - 3, tri_x + kTriWidth, tri_cy - 3,
                         tri_x + kTriWidth / 2, tri_cy + 4, TFT_BLACK);
-    sort_rect_ = Rect{screen_w / 2 - 100, 0, 200, header_h - 4};
+    sort_rect_ = Rect{sort_text_x - kTriGap, 0, sort_total_w + 2 * kTriGap,
+                      header_h - 4};
   }
   ctx.DrawBattery(screen_w - 20, header_text_y);
   canvas.fillRect(0, header_h - 4, screen_w, 4, TFT_BLACK);
