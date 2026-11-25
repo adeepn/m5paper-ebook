@@ -7,6 +7,7 @@
 
 #include "app/app_context.h"
 #include "book/reading_records.h"
+#include "core/i18n.h"
 #include "core/perf_trace.h"
 #include "core/version.h"
 #include "fonts/font_manager.h"
@@ -59,29 +60,37 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   const int screen_w = canvas.width();
   const int header_h = ctx.header_height();
   const int row_h = fs * 3;
-  ctx.DrawHeader("系统设置");
+  ctx.DrawHeader(core::Tr(core::Str::kSystemSettings));
 
   int top = header_h - 4;
   reading_row_ = Rect{0, top, screen_w, row_h};
-  DrawRowLabel(p, reading_row_, "阅读设置");
+  DrawRowLabel(p, reading_row_, core::Tr(core::Str::kReadingSettings));
   DrawArrow(canvas, screen_w - kRowPaddingX - fs / 2, reading_row_.center_y(),
             static_cast<int>(fs * 0.4f), /*right=*/true);
   top += row_h;
 
   const Rect font_row{0, top, screen_w, row_h};
-  ui_font_row_.Draw(p, font_row, "界面字体",
+  ui_font_row_.Draw(p, font_row, core::Tr(core::Str::kUiFont),
                     FontManager::displayName(ctx.fonts.EffectiveUiFontPath(s)),
                     ui_font_options_.size() > 1);
   top += row_h;
 
   sleep_row_.Draw(
-      p, Rect{0, top, screen_w, row_h}, "休眠模式",
-      s.sleep_mode == core::SleepMode::kLight ? "浅休眠" : "深度休眠",
+      p, Rect{0, top, screen_w, row_h}, core::Tr(core::Str::kSleepMode),
+      s.sleep_mode == core::SleepMode::kLight
+          ? core::Tr(core::Str::kSleepLight)
+          : core::Tr(core::Str::kSleepDeep),
       /*has_arrows=*/true);
   top += row_h;
 
+  language_row_.Draw(p, Rect{0, top, screen_w, row_h},
+                     core::LanguagePickerTitle(),
+                     core::LanguageName(core::CurrentLanguage()),
+                     /*has_arrows=*/true);
+  top += row_h;
+
   const Rect lock_row{0, top, screen_w, row_h};
-  const std::string lock_label = "锁屏壁纸";
+  const std::string lock_label = core::Tr(core::Str::kLockWallpaper);
   p.Prepare(lock_label);
   p.Text(lock_label, kRowPaddingX, p.CenterY(lock_row.y, lock_row.h));
   const int toggle_h = static_cast<int>(fs * 1.8f);
@@ -91,14 +100,14 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   DrawToggle(p, lock_toggle_, s.lock_screen_enabled);
 
   const Rect file_row{0, lock_row.y + static_cast<int>(row_h * 0.9f), screen_w,
-                      static_cast<int>(row_h * 0.9f)};
+                      static_cast<int>(row_h * 0.8f)};
   const Rect select = RightButton(file_row, fs);
-  DrawButton(p, select, "选择");
+  DrawButton(p, select, core::Tr(core::Str::kSelect));
   wallpaper_button_ = RowBand(select, file_row);
   std::string file = s.lock_screen_path;
   const size_t slash = file.find_last_of('/');
   if (slash != std::string::npos) file = file.substr(slash + 1);
-  if (file.empty()) file = "未选择";
+  if (file.empty()) file = core::Tr(core::Str::kNotSelected);
   p.Prepare(file + "...");
   const int file_x = kRowPaddingX + fs;
   p.Text(Ellipsize(p.cache(), file, select.x - fs / 2 - file_x), file_x,
@@ -108,9 +117,9 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   top = file_row.bottom();
 
   const Rect clean_row{0, top, screen_w, row_h};
-  DrawRowLabel(p, clean_row, "过期阅读记录");
+  DrawRowLabel(p, clean_row, core::Tr(core::Str::kExpiredRecords));
   const Rect clean = RightButton(clean_row, fs);
-  DrawButton(p, clean, "清理");
+  DrawButton(p, clean, core::Tr(core::Str::kClean));
   clean_button_ = RowBand(clean, clean_row);
   const std::string expired_size = fonts::FormatBytes(expired_records_.bytes);
   p.Prepare(expired_size);
@@ -119,9 +128,9 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   top += row_h;
 
   const Rect cache_row{0, top, screen_w, row_h};
-  DrawRowLabel(p, cache_row, "字体缓存");
+  DrawRowLabel(p, cache_row, core::Tr(core::Str::kFontCache));
   const Rect cache_clean = RightButton(cache_row, fs);
-  DrawButton(p, cache_clean, "清理");
+  DrawButton(p, cache_clean, core::Tr(core::Str::kClean));
   cache_button_ = RowBand(cache_clean, cache_row);
   const std::string size = fonts::FormatBytes(cache_usage_.total_bytes);
   p.Prepare(size);
@@ -130,25 +139,38 @@ void SystemSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   top += row_h;
 
   const Rect guide_row{0, top, screen_w, row_h};
-  DrawRowLabel(p, guide_row, "使用说明");
+  DrawRowLabel(p, guide_row, core::Tr(core::Str::kUserGuide));
   const Rect guide = RightButton(guide_row, fs);
-  DrawButton(p, guide, "阅读");
+  DrawButton(p, guide, core::Tr(core::Str::kGuideRead));
   guide_button_ = RowBand(guide, guide_row);
   const std::string version = std::string("v") + core::kFirmwareVersion;
   p.Prepare(version);
   p.Text(version, guide.x - fs / 2 - p.Width(version),
          p.CenterY(guide_row.y, guide_row.h));
 
-  ctx.DrawBottomBar({"传书", "书架", "休眠"});
+  ctx.DrawBottomBar({core::Tr(core::Str::kTransfer),
+                     core::Tr(core::Str::kBookshelf),
+                     core::Tr(core::Str::kSleep)});
   dialog_.Draw(p);
 }
 
 void SystemSettingsPage::stepUiFont(app::AppContext& ctx, int delta) {
   const int count = static_cast<int>(ui_font_options_.size());
   if (count <= 1) return;
-  ctx.ShowPrompt("加载中...");
+  ctx.ShowPrompt(core::Tr(core::Str::kLoading));
   ui_font_index_ = (ui_font_index_ + delta + count) % count;
   ctx.SetUiFontPath(ui_font_options_[ui_font_index_]);
+  ctx.SaveSettings();
+  ctx.DrawCurrentPage();
+}
+
+void SystemSettingsPage::stepLanguage(app::AppContext& ctx, int delta) {
+  const int next =
+      (static_cast<int>(core::CurrentLanguage()) + core::kLanguageCount +
+       (delta < 0 ? -1 : 1)) %
+      core::kLanguageCount;
+  core::SetLanguage(static_cast<core::Language>(next));
+  ctx.settings.language_set = true;
   ctx.SaveSettings();
   ctx.DrawCurrentPage();
 }
@@ -189,6 +211,8 @@ app::Nav SystemSettingsPage::handleEvent(const app::Event& msg,
                                   : core::SleepMode::kLight;
     ctx.SaveSettings();
     ctx.DrawCurrentPage();
+  } else if (const int delta = language_row_.HitTest(x, y)) {
+    stepLanguage(ctx, delta);
   } else if (lock_toggle_.Contains(x, y)) {
     ctx.settings.lock_screen_enabled = !ctx.settings.lock_screen_enabled;
     ctx.SaveSettings();
@@ -196,7 +220,7 @@ app::Nav SystemSettingsPage::handleEvent(const app::Event& msg,
   } else if (wallpaper_button_.Contains(x, y)) {
     return app::Nav::Push(State::IMAGE_PICKER);
   } else if (clean_button_.Contains(x, y)) {
-    ctx.ShowPrompt("清理中...");
+    ctx.ShowPrompt(core::Tr(core::Str::kCleaning));
     book::RemoveExpiredReadingRecords();
     expired_records_ = book::ScanExpiredReadingRecords();
     ctx.DrawCurrentPage();
@@ -211,17 +235,20 @@ app::Nav SystemSettingsPage::handleEvent(const app::Event& msg,
 void SystemSettingsPage::askCleanFontCaches(app::AppContext& ctx) {
   cache_usage_ = fonts::ScanFontCaches(ctx.fonts.CachesInUse(ctx.settings));
   if (cache_usage_.removable_files == 0) {
-    dialog_.Open("清理字体缓存",
-                 {"没有未使用的缓存。", "正在使用的缓存会保留。"}, "确定",
+    dialog_.Open(core::Tr(core::Str::kCleanFontCache),
+                 {core::Tr(core::Str::kNoUnusedCaches),
+                  core::Tr(core::Str::kCachesInUseKept)},
+                 core::Tr(core::Str::kOk),
                  /*cancel_label=*/"");
   } else {
     dialog_.Open(
-        "清理字体缓存",
-        {"删除 " + std::to_string(cache_usage_.removable_files) +
-             " 个未使用的缓存，",
-         "共 " + fonts::FormatBytes(cache_usage_.removable_bytes) + "。",
-         "正在使用的缓存会保留。"},
-        "删除");
+        core::Tr(core::Str::kCleanFontCache),
+        {core::TrFmt(core::Str::kDeleteUnusedCachesFmt,
+                     {std::to_string(cache_usage_.removable_files)}),
+         core::TrFmt(core::Str::kTotalBytesFmt,
+                     {fonts::FormatBytes(cache_usage_.removable_bytes)}),
+         core::Tr(core::Str::kCachesInUseKept)},
+        core::Tr(core::Str::kDelete));
   }
   ctx.DrawCurrentPage();
 }
@@ -230,7 +257,7 @@ void SystemSettingsPage::cleanFontCaches(app::AppContext& ctx) {
   const bool had_files = cache_usage_.removable_files > 0;
   dialog_.Close();
   if (had_files) {
-    ctx.ShowPrompt("清理中...");
+    ctx.ShowPrompt(core::Tr(core::Str::kCleaning));
     const std::vector<std::string> in_use = ctx.fonts.CachesInUse(ctx.settings);
     fonts::RemoveUnusedFontCaches(in_use);
     cache_usage_ = fonts::ScanFontCaches(in_use);

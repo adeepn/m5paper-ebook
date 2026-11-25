@@ -3,6 +3,7 @@
 const char* StateName(State state) {
   switch (state) {
     case State::BOOKSHELF: return "BOOKSHELF";
+    case State::LANGUAGE_PICKER: return "LANGUAGE_PICKER";
     case State::READER: return "READER";
     case State::READER_MENU: return "READER_MENU";
     case State::READER_JUMP_MENU: return "READER_JUMP_MENU";

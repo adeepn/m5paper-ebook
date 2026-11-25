@@ -2,7 +2,7 @@
 #define EXPERIMENTAL_USERS_ZHENGSHUYU_READER_INCLUDE_APP_APP_H_
 
 // Top-level application owner: wires `StorageService`, `FontService`,
-// `FrameService`, `BookSession`, `PowerService`, and the 13 `Page` instances
+// `FrameService`, `BookSession`, `PowerService`, and the 14 `Page` instances
 // behind `AppContext`.
 
 #include <M5GFX.h>
@@ -22,6 +22,7 @@
 #include "ui/pages/bookshelf_page.h"
 #include "ui/pages/controls_settings_page.h"
 #include "ui/pages/image_picker_page.h"
+#include "ui/pages/language_picker_page.h"
 #include "ui/pages/layout_settings_page.h"
 #include "ui/pages/reader_pages.h"
 #include "ui/pages/sleep_page.h"
@@ -87,6 +88,7 @@ class App {
   AppContext ctx_;
 
   ui::BookshelfPage bookshelf_page_;
+  ui::LanguagePickerPage language_picker_page_;
   ui::SystemSettingsPage system_settings_page_;
   ui::LayoutSettingsPage layout_settings_page_;
   ui::ControlsSettingsPage controls_settings_page_;

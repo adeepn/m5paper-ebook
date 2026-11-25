@@ -1,4 +1,5 @@
 #include "fonts/font_manager.h"
+#include "core/i18n.h"
 #include "core/perf_trace.h"
 #include <SD.h>
 #include <algorithm>
@@ -90,7 +91,7 @@ std::vector<std::string> FontManager::scanAvailableFonts() {
 }
 
 std::string FontManager::displayName(const std::string& path) {
-    if (path.empty() || path == "builtin") return "内置";
+    if (path.empty() || path == "builtin") return reader::core::Tr(reader::core::Str::kBuiltin);
     size_t last_slash = path.find_last_of('/');
     std::string name =
         (last_slash == std::string::npos) ? path : path.substr(last_slash + 1);

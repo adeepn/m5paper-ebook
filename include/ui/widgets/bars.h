@@ -16,9 +16,9 @@ namespace ui {
 void DrawHeader(UiPainter& p, const std::string& title, int bar_h,
                 int battery_level);
 
-// Sub-page header of `bar_h` pixels: a "返回" button in the left half, a
+// Sub-page header of `bar_h` pixels: a back button in the left half, a
 // vertical divider, the battery at the right, and a 4px line at the bottom.
-// Returns the "返回" button hit rectangle.
+// Returns the back button hit rectangle.
 Rect DrawBackHeader(UiPainter& p, int bar_h, int battery_level);
 
 // Bottom bar of `bar_h` pixels: a white background with a 4px line on top,

@@ -5,6 +5,7 @@
 
 enum class State {
   BOOKSHELF,
+  LANGUAGE_PICKER,  // First-run UI language selection
   READER,
   READER_MENU,
   READER_JUMP_MENU,

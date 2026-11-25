@@ -53,7 +53,14 @@ void setup() {
   g_app.Init(&g_state_machine_queue);
   PERF_MARK("setup.ui_ready");
 
-  if (!g_app.RestoreLastBookAtBoot()) {
+  // Fresh card without a `language` key: pick the UI language once, before
+  // the bookshelf. Without an SD card settings cannot be saved, so the picker
+  // is skipped and the default English UI is used.
+  if (!g_app.settings().language_set && g_app.storage().card_present()) {
+    g_app.SetPageByState(State::LANGUAGE_PICKER);
+    set_current_state(State::LANGUAGE_PICKER);
+    g_app.DrawCurrentPage();
+  } else if (!g_app.RestoreLastBookAtBoot()) {
     PERF_SCOPE("boot.bookshelf");
     g_app.SetPageByState(State::BOOKSHELF);
     g_app.DrawCurrentPage();

@@ -19,7 +19,7 @@ void DrawArrow(LGFX_Sprite& canvas, int cx, int cy, int size, bool right);
 void DrawButton(UiPainter& p, const Rect& r, const std::string& label,
                 bool filled = false);
 
-// "开" on black when on, "关" in an outlined box when off.
+// "On" on black when on, "Off" in an outlined box when off (localized).
 void DrawToggle(UiPainter& p, const Rect& r, bool on);
 
 // Row of equal cells with one selected (black) cell, e.g. line spacing.

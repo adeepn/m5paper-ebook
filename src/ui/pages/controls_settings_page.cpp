@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/app_context.h"
+#include "core/i18n.h"
 #include "core/perf_trace.h"
 #include "ui/widgets/bars.h"
 
@@ -47,7 +48,7 @@ Rect DrawResetButton(UiPainter& p, int top) {
   const int w = fs * 5;
   const int h = static_cast<int>(fs * 1.8f);
   const Rect r{(p.canvas().width() - w) / 2, top, w, h};
-  DrawButton(p, r, "恢复默认");
+  DrawButton(p, r, core::Tr(core::Str::kResetDefaults));
   return r;
 }
 
@@ -70,19 +71,19 @@ void DashedH(LGFX_Sprite& c, int x0, int x1, int y) {
 const char* TouchActionLabel(core::TouchAction action) {
   switch (action) {
     case core::TouchAction::kPrevPage:
-      return "上一页";
+      return core::Tr(core::Str::kPrevPage);
     case core::TouchAction::kNextPage:
-      return "下一页";
+      return core::Tr(core::Str::kNextPage);
     case core::TouchAction::kMenu:
-      return "菜单";
+      return core::Tr(core::Str::kMenu);
     case core::TouchAction::kFullRefresh:
-      return "全刷";
+      return core::Tr(core::Str::kFullRefresh);
     case core::TouchAction::kToggleAutoTurn:
-      return "自动翻页";
+      return core::Tr(core::Str::kAutoTurnShort);
     case core::TouchAction::kNone:
       break;
   }
-  return "无";
+  return core::Tr(core::Str::kNone);
 }
 
 core::TouchAction CycleTouchAction(core::TouchAction action, int direction) {
@@ -106,7 +107,7 @@ void ControlsSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   const int fs = p.font_size();
   const int screen_w = canvas.width();
   const int row_h = RowHeight(ctx);
-  ctx.DrawHeader("操作设置");
+  ctx.DrawHeader(core::Tr(core::Str::kControlsSettings));
 
   int top = ctx.header_height() - 4;
   auto next_row = [&]() {
@@ -116,13 +117,15 @@ void ControlsSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   };
 
   const Rect refresh_row = next_row();
-  DrawRowLabel(p, refresh_row, "全刷间隔");
-  refresh_stepper_.Draw(p, refresh_row,
-                        std::to_string(s.full_refresh_pages) + " 页");
+  DrawRowLabel(p, refresh_row, core::Tr(core::Str::kFullRefreshInterval));
+  refresh_stepper_.Draw(
+      p, refresh_row,
+      core::TrFmt(core::Str::kPagesValueFmt,
+                  {std::to_string(s.full_refresh_pages)}));
 
   const Rect auto_row = next_row();
   DrawRowLabel(p, auto_row, "");
-  const std::string auto_label = "自动翻页";
+  const std::string auto_label = core::Tr(core::Str::kAutoTurn);
   p.Prepare(auto_label);
   p.Text(auto_label, kRowPaddingX, p.CenterY(auto_row.y, auto_row.h));
   const int toggle_h = static_cast<int>(fs * 1.8f);
@@ -131,19 +134,28 @@ void ControlsSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
                     static_cast<int>(fs * 2.2f), toggle_h};
   DrawToggle(p, toggle, s.auto_turn);
   auto_toggle_ = Rect{0, auto_row.y, toggle.x + toggle.w, auto_row.h};
-  auto_stepper_.Draw(p, auto_row, std::to_string(s.auto_turn_seconds) + "秒");
+  auto_stepper_.Draw(
+      p, auto_row,
+      core::TrFmt(core::Str::kSecondsValueFmt,
+                  {std::to_string(s.auto_turn_seconds)}));
 
   tap_row_ = next_row();
-  DrawNavRow(p, tap_row_, "点击区域",
-             s.tap_layout == core::TapLayout::kGrid ? "九宫格" : "三栏");
+  DrawNavRow(p, tap_row_, core::Tr(core::Str::kTapZones),
+             s.tap_layout == core::TapLayout::kGrid
+                 ? core::Tr(core::Str::kTapLayoutGrid)
+                 : core::Tr(core::Str::kTapLayoutColumns));
   swipe_row_ = next_row();
-  DrawNavRow(p, swipe_row_, "滑动操作", "");
-  wheel_row_.Draw(p, next_row(), "滚轮方向", s.wheel_inverted ? "反转" : "正常",
+  DrawNavRow(p, swipe_row_, core::Tr(core::Str::kSwipeSettings), "");
+  wheel_row_.Draw(p, next_row(), core::Tr(core::Str::kWheelDirection),
+                  s.wheel_inverted ? core::Tr(core::Str::kWheelInverted)
+                                   : core::Tr(core::Str::kWheelNormal),
                   /*has_arrows=*/true);
   bluetooth_row_ = next_row();
-  DrawNavRow(p, bluetooth_row_, "蓝牙翻页器", "未连接");
+  DrawNavRow(p, bluetooth_row_, core::Tr(core::Str::kBluetooth),
+             core::Tr(core::Str::kNotConnected));
 
-  ctx.DrawBottomBar({"返回", "排版设置"});
+  ctx.DrawBottomBar({core::Tr(core::Str::kBack),
+                     core::Tr(core::Str::kLayoutSettings)});
   keypad_.Draw(p);
 }
 
@@ -184,12 +196,14 @@ void ControlsSettingsPage::openKeypad(app::AppContext& ctx, Field field) {
   editing_ = field;
   switch (field) {
     case Field::kFullRefreshPages:
-      keypad_.Open(RangeTitle("全刷间隔", core::kMinFullRefreshPages,
+      keypad_.Open(RangeTitle(core::Tr(core::Str::kFullRefreshInterval),
+                              core::kMinFullRefreshPages,
                               core::kMaxFullRefreshPages),
                    kMaxRefreshDigits);
       break;
     case Field::kAutoTurnSeconds:
-      keypad_.Open(RangeTitle("自动翻页秒数", core::kMinAutoTurnSeconds,
+      keypad_.Open(RangeTitle(core::Tr(core::Str::kAutoTurnSeconds),
+                              core::kMinAutoTurnSeconds,
                               core::kMaxAutoTurnSeconds),
                    kMaxSecondsDigits);
       break;
@@ -286,7 +300,7 @@ app::Nav ControlsSettingsPage::handleEvent(const app::Event& msg,
     s.wheel_inverted = !s.wheel_inverted;
     commit(ctx);
   } else if (bluetooth_row_.Contains(x, y)) {
-    ctx.ShowPrompt("蓝牙翻页器暂未支持");
+    ctx.ShowPrompt(core::Tr(core::Str::kBluetoothUnsupported));
     delay(1200);
     ctx.DrawCurrentPage();
   }
@@ -302,17 +316,19 @@ void TapZonesPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   const int fs = p.font_size();
   const int screen_w = canvas.width();
   const int footer_top = canvas.height() - ctx.footer_height();
-  ctx.DrawHeader("点击区域");
+  ctx.DrawHeader(core::Tr(core::Str::kTapZones));
 
   int top = ctx.header_height() - 4;
   const int row_h = RowHeight(ctx);
   const int seg_h = static_cast<int>(fs * 1.8f);
   layout_area_ = Rect{kRowPaddingX, top + (row_h - seg_h) / 2,
                       screen_w - 2 * kRowPaddingX, seg_h};
-  layout_.Draw(p, layout_area_, {"三栏", "九宫格"},
+  layout_.Draw(p, layout_area_,
+               {core::Tr(core::Str::kTapLayoutColumns),
+                core::Tr(core::Str::kTapLayoutGrid)},
                static_cast<int>(s.tap_layout));
   top += row_h;
-  p.TextIn("点区域切换功能", Rect{0, top, screen_w, fs * 2});
+  p.TextIn(core::Tr(core::Str::kTapZoneHint), Rect{0, top, screen_w, fs * 2});
   top += fs * 2;
 
   const int button_h = static_cast<int>(fs * 1.8f);
@@ -347,7 +363,7 @@ void TapZonesPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   }
 
   reset_ = DrawResetButton(p, footer_top - button_h - fs);
-  ctx.DrawBottomBar({"返回"});
+  ctx.DrawBottomBar({core::Tr(core::Str::kBack)});
 }
 
 Rect TapZonesPage::zoneRect(core::TapLayout tap_layout, int row,
@@ -419,7 +435,11 @@ core::TouchAction* SwipeField(core::Settings& s, int i) {
   }
 }
 
-const char* const kSwipeLabels[4] = {"向左滑", "向右滑", "向上滑", "向下滑"};
+const char* SwipeLabel(int i) {
+  const core::Str ids[4] = {core::Str::kSwipeLeft, core::Str::kSwipeRight,
+                            core::Str::kSwipeUp, core::Str::kSwipeDown};
+  return core::Tr(ids[i]);
+}
 
 }  // namespace
 
@@ -429,16 +449,16 @@ void SwipeSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   canvas.fillScreen(TFT_WHITE);
   const int fs = p.font_size();
   const int row_h = RowHeight(ctx);
-  ctx.DrawHeader("滑动操作");
+  ctx.DrawHeader(core::Tr(core::Str::kSwipeSettings));
   int top = ctx.header_height() - 4;
   for (int i = 0; i < 4; ++i) {
     row_rects_[i] = Rect{0, top, canvas.width(), row_h};
-    rows_[i].Draw(p, row_rects_[i], kSwipeLabels[i],
+    rows_[i].Draw(p, row_rects_[i], SwipeLabel(i),
                   TouchActionLabel(*SwipeField(s, i)), /*has_arrows=*/true);
     top += row_h;
   }
   reset_ = DrawResetButton(p, top + fs);
-  ctx.DrawBottomBar({"返回"});
+  ctx.DrawBottomBar({core::Tr(core::Str::kBack)});
 }
 
 app::Nav SwipeSettingsPage::handleEvent(const app::Event& msg,

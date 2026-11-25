@@ -4,9 +4,9 @@
 //
 //   title
 //   [ input| ]
-//   [ mode 0 | mode 1 ]      (optional, e.g. 按页码 / 按百分比)
-//   1 2 3 / 4 5 6 / 7 8 9 / 删除 0 确定
-//   取消
+//   [ mode 0 | mode 1 ]      (optional, e.g. page / percent jump)
+//   1 2 3 / 4 5 6 / 7 8 9 / delete 0 ok
+//   cancel
 //
 // Drawn on top of whatever the canvas already shows. The owner keeps the
 // keypad open or closed, draws it, and passes taps to Press().
@@ -42,9 +42,10 @@ class Keypad {
 
   void Draw(UiPainter& p);
 
-  // Handles a tap at (x, y). Digits and 删除 edit the text (kEdit), a mode
-  // button changes mode() (kMode). kOk / kCancel are left to the caller;
-  // a tap outside the dialog counts as kCancel. Only valid after Draw().
+  // Handles a tap at (x, y). Digits and the delete key edit the text (kEdit),
+  // a mode button changes mode() (kMode). kOk / kCancel are left to the
+  // caller; a tap outside the dialog counts as kCancel. Only valid after
+  // Draw().
   Key Press(int x, int y);
 
  private:
@@ -63,7 +64,7 @@ class Keypad {
   Rect input_;
   Rect mode_row_;
   Segmented mode_control_;
-  Rect keys_[12];  // Integer: 1-9, 删除, 0, 确定; Decimal: 1-9, ., 0, 删除
+  Rect keys_[12];  // Integer: 1-9, delete, 0, ok; Decimal: 1-9, ., 0, delete
   Rect cancel_;
   Rect ok_;
 };

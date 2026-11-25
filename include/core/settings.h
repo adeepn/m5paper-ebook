@@ -137,6 +137,10 @@ struct Settings {
   // Monotonic sequence incremented each time a book is opened (`last_read=` in
   // per-book `.cfg`), avoiding reliance on an uncalibrated hardware RTC.
   uint32_t read_seq = 0;
+  // False when settings.cfg had no `language` key (fresh card): the first-run
+  // language picker is shown before the bookshelf. The active language itself
+  // lives in core/i18n (SetLanguage / CurrentLanguage).
+  bool language_set = false;
 
   // Returns false if the file is missing or unreadable; fields that were
   // not read keep their current values.

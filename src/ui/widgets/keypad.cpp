@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/i18n.h"
 #include "ui/widgets/controls.h"
 
 namespace reader {
@@ -14,10 +15,16 @@ constexpr int kZeroKey = 10;
 constexpr int kOkKey = 11;
 constexpr int kDotKey = 9;
 constexpr int kDecimalDeleteKey = 11;
-const char* const kIntKeyLabels[12] = {"1", "2", "3", "4",    "5", "6",
-                                       "7", "8", "9", "删除", "0", "确定"};
-const char* const kDecimalKeyLabels[12] = {"1", "2", "3", "4", "5", "6",
-                                           "7", "8", "9", ".", "0", "删除"};
+
+const char* KeyLabel(bool decimal, int i) {
+  static const char* const kDigitLabels[9] = {"1", "2", "3", "4", "5",
+                                              "6", "7", "8", "9"};
+  if (i < 9) return kDigitLabels[i];
+  if (i == kZeroKey) return "0";
+  if (decimal) return i == kDotKey ? "." : core::Tr(core::Str::kDelete);
+  return i == kDeleteKey ? core::Tr(core::Str::kDelete)
+                         : core::Tr(core::Str::kOk);
+}
 
 }  // namespace
 
@@ -116,15 +123,14 @@ void Keypad::Draw(UiPainter& p) {
 
   if (!modes_.empty()) mode_control_.Draw(p, mode_row_, modes_, mode_);
 
-  const char* const* labels =
-      allow_decimal_ ? kDecimalKeyLabels : kIntKeyLabels;
+  const bool decimal = allow_decimal_;
   const Rect grid{keys_[0].x, keys_[0].y, keys_[2].right() - keys_[0].x,
                   keys_[kOkKey].bottom() - keys_[0].y};
   for (int i = 0; i < 12; ++i) {
     const Rect& key = keys_[i];
-    const bool filled = !allow_decimal_ && (i == kOkKey);
+    const bool filled = !decimal && (i == kOkKey);
     if (filled) canvas.fillRect(key.x, key.y, key.w, key.h, TFT_BLACK);
-    p.TextIn(labels[i], key, filled);
+    p.TextIn(KeyLabel(decimal, i), key, filled);
   }
   for (int col = 1; col < 3; ++col) {
     canvas.drawFastVLine(keys_[col].x, grid.y, grid.h, TFT_BLACK);
@@ -135,10 +141,10 @@ void Keypad::Draw(UiPainter& p) {
   canvas.drawRect(grid.x, grid.y, grid.w, grid.h, TFT_BLACK);
 
   if (allow_decimal_) {
-    DrawButton(p, cancel_, "取消");
-    DrawButton(p, ok_, "确定", /*filled=*/true);
+    DrawButton(p, cancel_, core::Tr(core::Str::kCancel));
+    DrawButton(p, ok_, core::Tr(core::Str::kOk), /*filled=*/true);
   } else {
-    p.TextIn("取消", cancel_);
+    p.TextIn(core::Tr(core::Str::kCancel), cancel_);
   }
 }
 

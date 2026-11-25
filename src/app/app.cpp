@@ -12,6 +12,7 @@
 #include <string>
 
 #include "app/state_machine.h"
+#include "core/i18n.h"
 #include "core/perf_trace.h"
 #include "hal/input.h"
 #include "hal/storage.h"
@@ -113,6 +114,9 @@ void App::SetPageByState(State state) {
     case State::BOOKSHELF:
       SetPage(&bookshelf_page_);
       break;
+    case State::LANGUAGE_PICKER:
+      SetPage(&language_picker_page_);
+      break;
     case State::SETTING:
       SetPage(&system_settings_page_);
       break;
@@ -195,7 +199,7 @@ void App::HandleSdError() {
 
 bool App::RemountStorage() {
   if (!storage_.Remount()) {
-    frame_.ShowPromptBox("未检测到TF卡，插入后点击屏幕重试");
+    frame_.ShowPromptBox(core::Tr(core::Str::kNoSdCardRetry));
     hal::TakeSdError();
     return false;
   }

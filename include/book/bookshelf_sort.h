@@ -30,7 +30,8 @@ namespace book {
 // True when `book` has any saved reading state (even at 0% on page 1).
 bool HasBookBeenOpened(const BookInfo& book);
 
-// Localized UI label for `mode` ("最近阅读", "书名", "阅读进度", "最近导入").
+// Localized UI label for `mode` (recent read, title, progress, recent
+// import), in the current core::Language.
 const char* BookshelfSortName(core::BookshelfSort mode);
 
 // Builds a byte-comparable collation key for `title`: strips leading book/quote

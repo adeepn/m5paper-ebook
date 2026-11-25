@@ -1,5 +1,6 @@
 #include "core/settings.h"
 #include "hal/storage.h"
+#include "core/i18n.h"
 #include "core/sd_path.h"
 
 #include <algorithm>
@@ -171,9 +172,13 @@ bool Settings::Load() {
           Clamp(atoi(value.c_str()), 0, kBookshelfSortCount - 1));
     } else if (key == "read_seq") {
       read_seq = static_cast<uint32_t>(strtoul(value.c_str(), nullptr, 10));
+    } else if (key == "language") {
+      language_set = true;
+      SetLanguage(ParseLanguage(value));
     }
   }
   fclose(f);
+  if (!language_set) SetLanguage(Language::kEnglish);
   return true;
 }
 
@@ -210,6 +215,7 @@ bool Settings::Save() const {
   fprintf(f, "sleep_mode=%d\n", static_cast<int>(sleep_mode));
   fprintf(f, "bookshelf_sort=%d\n", static_cast<int>(bookshelf_sort));
   fprintf(f, "read_seq=%u\n", static_cast<unsigned>(read_seq));
+  fprintf(f, "language=%s\n", LanguageCode(CurrentLanguage()));
   return fclose(f) == 0;
 }
 

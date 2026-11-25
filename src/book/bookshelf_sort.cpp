@@ -9,6 +9,7 @@
 
 #include "book/gbk_unicode_table.h"
 #include "book/utf8_utils.h"
+#include "core/i18n.h"
 
 namespace reader {
 namespace book {
@@ -22,8 +23,8 @@ bool IsLeadingIgnorable(uint32_t u) {
          u == 0x2018;
 }
 
-// Tier order for "最近阅读":
-//   0 = `上次阅读` (`isLastRead` pinned at top)
+// Tier order for recent-read sorting:
+//   0 = `isLastRead` pinned at top
 //   1 = Sequenced opened books (`last_read_seq > 0`, including 100% completed
 //       books, ordered strictly by `last_read_seq` descending)
 //   2 = Legacy unsequenced in-progress books (`last_read_seq == 0`, < 100%)
@@ -37,11 +38,11 @@ int RecentReadBucket(const BookInfo& b) {
   return 3;
 }
 
-// Tier order for "阅读进度":
-//   0 = `上次阅读` (`isLastRead` pinned at top)
-//   1 = `在读` (opened and < 100%, ordered by `progress` descending)
-//   2 = `未读` (never opened, before completed books)
-//   3 = `已读完` (>= 100%)
+// Tier order for reading-progress sorting:
+//   0 = `isLastRead` pinned at top
+//   1 = In progress (opened and < 100%, ordered by `progress` descending)
+//   2 = Unread (never opened, before completed books)
+//   3 = Completed (>= 100%)
 int ReadingProgressBucket(const BookInfo& b) {
   if (b.isLastRead) return 0;
   if (b.progress >= 100) return 3;
@@ -59,15 +60,15 @@ bool HasBookBeenOpened(const BookInfo& book) {
 const char* BookshelfSortName(core::BookshelfSort mode) {
   switch (mode) {
     case core::BookshelfSort::kRecentRead:
-      return "最近阅读";
+      return core::Tr(core::Str::kSortRecentRead);
     case core::BookshelfSort::kTitle:
-      return "书名";
+      return core::Tr(core::Str::kSortTitle);
     case core::BookshelfSort::kReadingProgress:
-      return "阅读进度";
+      return core::Tr(core::Str::kSortProgress);
     case core::BookshelfSort::kRecentImport:
-      return "最近导入";
+      return core::Tr(core::Str::kSortRecentImport);
   }
-  return "最近阅读";
+  return core::Tr(core::Str::kSortRecentRead);
 }
 
 std::string BuildTitleSortKey(const std::string& title) {

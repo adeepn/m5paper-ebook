@@ -22,6 +22,7 @@ class UserGuidePage : public Page {
  private:
   std::vector<std::string> pages_;
   std::string layout_font_path_;
+  int layout_language_ = -1;
   int current_page_idx_ = 0;
   Rect back_;
 
