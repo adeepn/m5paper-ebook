@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>M5Paper 资源传输</title>
+    <title data-i18n="page_title">M5Paper 资源传输</title>
     <style>
         :root {
             --primary: #000000;
@@ -51,6 +51,16 @@
             padding: 15px;
             flex-shrink: 0;
             text-align: center;
+        }
+
+        .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+        .language-selector { display: flex; align-items: center; gap: 2px; color: var(--border); font-size: 11px; white-space: nowrap; }
+        .language-option { background: none; border: none; padding: 4px 2px; color: var(--text-sub); font: inherit; cursor: pointer; }
+        .language-option.active { color: var(--text-main); font-weight: 600; }
+        @media (max-width: 360px) {
+            .page-header > h2 { width: 100%; text-align: left; }
+            .header-actions { width: 100%; justify-content: space-between; }
         }
 
         /* Tabs Styles */
@@ -116,9 +126,10 @@
         .success-icon { width: 40px; height: 40px; background-color: var(--success); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 20px; margin-bottom: 20px; }
 
         /* TTF Settings */
-        .ttf-settings { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 14px; padding: 0 5px; }
-        .ttf-settings input { width: 60px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 14px; outline: none; }
-        .version-selector { display: flex; background-color: var(--bg-color); padding: 2px; border-radius: 8px; width: 180px; border: 1px solid var(--border); }
+        .ttf-settings { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 14px; padding: 0 5px; }
+        .ttf-settings > span { min-width: 0; line-height: 1.3; }
+        .ttf-settings input { width: 60px; flex-shrink: 0; padding: 6px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 14px; outline: none; }
+        .version-selector { display: flex; background-color: var(--bg-color); padding: 2px; border-radius: 8px; width: 180px; max-width: 60%; flex-shrink: 0; border: 1px solid var(--border); }
         .version-option { flex: 1; text-align: center; font-size: 13px; padding: 6px 0; border-radius: 6px; cursor: pointer; color: var(--text-sub); transition: all 0.2s; user-select: none; }
         .version-option.active { background-color: white; color: var(--text-main); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
@@ -186,13 +197,14 @@
         
         .modal-box {
             background: var(--card-bg); padding: 20px; border-radius: 14px; 
-            width: 80%; max-width: 320px; text-align: center; 
+            width: 80%; max-width: 320px; text-align: center;
+            max-height: calc(100vh - 30px); max-height: calc(100dvh - 30px); overflow-y: auto;
             box-shadow: 0 10px 40px rgba(0,0,0,0.2);
             transform: scale(0.95); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
         .modal-overlay.show .modal-box { transform: scale(1); }
         .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; color: var(--text-main); }
-        .modal-desc { font-size: 14px; color: var(--text-sub); margin-bottom: 24px; line-height: 1.5; word-break: break-all; }
+        .modal-desc { font-size: 14px; color: var(--text-sub); margin-bottom: 24px; line-height: 1.5; word-break: normal; overflow-wrap: anywhere; }
         .modal-actions { display: flex; gap: 12px; }
         .modal-btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
         .btn-cancel { background: #f0f0f0; color: var(--text-main); }
@@ -307,13 +319,22 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 <body>
 
     <div class="container" id="main-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h2 style="font-size: 16px; font-weight: 600;">资源传输</h2>
-            <button class="btn-back" style="font-size: 12px; padding: 4px 8px;" onclick="showHelp()">使用说明</button>
+        <div class="page-header">
+            <h2 style="font-size: 16px; font-weight: 600;" data-i18n="page_heading">资源传输</h2>
+            <div class="header-actions">
+                <div class="language-selector" role="group" aria-label="Language">
+                    <button type="button" class="language-option" data-lang="en" onclick="setLanguage('en')">EN</button>
+                    <span>|</span>
+                    <button type="button" class="language-option" data-lang="ru" onclick="setLanguage('ru')">RU</button>
+                    <span>|</span>
+                    <button type="button" class="language-option" data-lang="zh" onclick="setLanguage('zh')">中文</button>
+                </div>
+                <button class="btn-back" style="font-size: 12px; padding: 4px 8px;" onclick="showHelp()" data-i18n="help">使用说明</button>
+            </div>
         </div>
         <div class="tabs">
-            <div class="tab active" id="tab-btn-txt" onclick="switchTab('txt')">文件传输</div>
-            <div class="tab" id="tab-btn-ttf" onclick="switchTab('ttf')">字体转换</div>
+            <div class="tab active" id="tab-btn-txt" onclick="switchTab('txt')" data-i18n="file_transfer">文件传输</div>
+            <div class="tab" id="tab-btn-ttf" onclick="switchTab('ttf')" data-i18n="font_conversion">字体转换</div>
         </div>
 
         <!-- === TXT 传输模块 === -->
@@ -321,16 +342,16 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             <div id="step-select">
                 <div class="upload-area">
                     <div class="upload-icon">📄</div>
-                    <div style="color: var(--text-sub); font-size: 14px;" id="upload-hint">点击选择文件（可多选）</div>
+                    <div style="color: var(--text-sub); font-size: 14px;" id="upload-hint" data-i18n="choose_files">点击选择文件（可多选）</div>
                     <div class="file-name" id="file-name-display"></div>
                     <input type="file" id="file-input" multiple>
                 </div>
-                <button class="btn" id="upload-btn" disabled>开始发送</button>
+                <button class="btn" id="upload-btn" disabled data-i18n="start_send">开始发送</button>
             </div>
 
             <div id="step-progress" class="progress-container">
                 <div class="progress-header">
-                    <span class="progress-title" id="progress-label">正在传输...</span>
+                    <span class="progress-title" id="progress-label" data-i18n="transferring">正在传输...</span>
                     <span id="progress-percent">0%</span>
                 </div>
                 <div class="progress-track">
@@ -338,7 +359,7 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                 </div>
                 <div id="file-progress-wrap" style="display: none; margin-top: 14px;">
                     <div class="progress-header" style="font-size: 13px; margin-bottom: 6px;">
-                        <span class="progress-title" id="file-progress-label">当前文件...</span>
+                        <span class="progress-title" id="file-progress-label" data-i18n="current_file_placeholder">当前文件...</span>
                         <span id="file-progress-percent">0%</span>
                     </div>
                     <div class="progress-track" style="height: 6px;">
@@ -349,10 +370,10 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 
             <div id="step-success" class="success-state">
                 <div class="success-icon" id="result-icon">✓</div>
-                <h2 id="result-title" style="font-size: 20px; margin-bottom: 10px;">传输完成</h2>
+                <h2 id="result-title" style="font-size: 20px; margin-bottom: 10px;" data-i18n="transfer_complete">传输完成</h2>
                 <div id="upload-summary" style="font-size: 14px; color: var(--text-sub); text-align: center; word-break: break-all;"></div>
-                <button class="btn" id="retry-btn" style="display: none; margin-top: 20px;">重试失败的文件</button>
-                <button class="btn" style="margin-top: 20px;" onclick="resetUploadState()">新的传输</button>
+                <button class="btn" id="retry-btn" style="display: none; margin-top: 20px;" data-i18n="retry_failed">重试失败的文件</button>
+                <button class="btn" style="margin-top: 20px;" onclick="resetUploadState()" data-i18n="new_transfer">新的传输</button>
             </div>
         </div>
 
@@ -361,27 +382,27 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             <div id="ttf-step-select">
                 <div class="upload-area" id="ttf-upload-area">
                     <div class="upload-icon">🔤</div>
-                    <div style="color: var(--text-sub); font-size: 14px;" id="ttf-upload-hint">点击选择 .ttf 字体</div>
+                    <div style="color: var(--text-sub); font-size: 14px;" id="ttf-upload-hint" data-i18n="choose_ttf">点击选择 .ttf 字体</div>
                     <div class="file-name" id="ttf-file-name-display"></div>
                     <input type="file" id="ttf-file-input" accept=".ttf">
                 </div>
                 <div class="ttf-settings">
-                    <span style="color: var(--text-main);">目标字号 (px)</span>
+                    <span style="color: var(--text-main);"><span data-i18n="target_size">目标字号</span> (<span data-i18n="unit_px">px</span>)</span>
                     <input type="number" id="ttf-font-size" value="24" min="16" max="40" step="1" oninput="this.value = this.value.replace(/[^0-9]/g, '');">
                 </div>
                 <div class="ttf-settings">
-                    <span style="color: var(--text-main);" title="清晰：高精细度，但体积较大；流畅：高流畅度（体积极小），但边缘有较明显锯齿。">字体版本</span>
+                    <span style="color: var(--text-main);" title="清晰：高精细度，但体积较大；流畅：高流畅度（体积极小），但边缘有较明显锯齿。" data-i18n="font_version" data-i18n-title="font_version_tooltip">字体版本</span>
                     <div class="version-selector" id="ttf-version-selector">
-                        <div class="version-option active" data-value="3">清晰</div>
-                        <div class="version-option" data-value="1">流畅</div>
+                        <div class="version-option active" data-value="3" data-i18n="font_clear">清晰</div>
+                        <div class="version-option" data-value="1" data-i18n="font_smooth">流畅</div>
                     </div>
                 </div>
-                <button class="btn" id="ttf-convert-btn" disabled>开始转换</button>
+                <button class="btn" id="ttf-convert-btn" disabled data-i18n="start_convert">开始转换</button>
             </div>
 
             <div id="ttf-step-progress" class="progress-container">
                 <div class="progress-header">
-                    <span id="ttf-progress-text">正在解析字体...</span>
+                    <span id="ttf-progress-text" data-i18n="parsing_font">正在解析字体...</span>
                     <span id="ttf-progress-percent">0%</span>
                 </div>
                 <div class="progress-track">
@@ -391,63 +412,348 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 
             <div id="ttf-step-success" class="success-state">
                 <div class="success-icon" style="width: 32px; height: 32px; font-size: 16px; margin-bottom: 10px;">✓</div>
-                <h2 style="font-size: 16px; margin-bottom: 15px;">转换完成</h2>
+                <h2 style="font-size: 16px; margin-bottom: 15px;" data-i18n="conversion_complete">转换完成</h2>
                 <div style="display: flex; gap: 10px; width: 100%;">
-                    <button class="btn" style="margin-top: 0; background-color: #f0f0f0; color: var(--text-main);" onclick="downloadBin()">下载到本地</button>
-                    <button class="btn" style="margin-top: 0;" onclick="uploadBinToDevice()">传输至设备</button>
+                    <button class="btn" style="margin-top: 0; background-color: #f0f0f0; color: var(--text-main);" onclick="downloadBin()" data-i18n="download_local">下载到本地</button>
+                    <button class="btn" style="margin-top: 0;" onclick="uploadBinToDevice()" data-i18n="send_to_device">传输至设备</button>
                 </div>
-                <button style="background:none; border:none; color:var(--text-sub); margin-top:15px; font-size:13px; cursor:pointer;" onclick="resetTtfState()">继续转换其他</button>
+                <button style="background:none; border:none; color:var(--text-sub); margin-top:15px; font-size:13px; cursor:pointer;" onclick="resetTtfState()" data-i18n="convert_another">继续转换其他</button>
             </div>
         </div>
     </div>
 
     <div class="container file-explorer">
-        <h2 style="font-size: 18px; font-weight: 600; margin-bottom: 5px; flex-shrink: 0;">设备文件</h2>
+        <h2 style="font-size: 18px; font-weight: 600; margin-bottom: 5px; flex-shrink: 0;" data-i18n="device_files">设备文件</h2>
         
         <div class="explorer-header">
             <div class="path-display" id="current-path">/</div>
-            <button class="btn-back" id="btn-back" disabled>⬆️ 返回</button>
+            <button class="btn-back" id="btn-back" disabled><span>⬆️ </span><span data-i18n="back">返回</span></button>
         </div>
 
         <ul class="file-list" id="file-list">
-            <li style="text-align:center; padding: 20px; color:var(--text-sub); font-size: 14px;">加载中...</li>
+            <li style="text-align:center; padding: 20px; color:var(--text-sub); font-size: 14px;" data-i18n="loading">加载中...</li>
         </ul>
     </div>
 
     <div class="modal-overlay" id="delete-modal">
         <div class="modal-box">
-            <div class="modal-title">确认删除</div>
-            <div class="modal-desc" id="delete-modal-desc">你确定要删除该文件吗？</div>
+            <div class="modal-title" data-i18n="delete_title">确认删除</div>
+            <div class="modal-desc" id="delete-modal-desc" data-i18n="delete_file_generic">你确定要删除该文件吗？</div>
             <div class="modal-actions">
-                <button class="modal-btn btn-cancel" onclick="closeDeleteModal()">取消</button>
-                <button class="modal-btn btn-confirm" onclick="executeDelete()">删除</button>
+                <button class="modal-btn btn-cancel" onclick="closeDeleteModal()" data-i18n="cancel">取消</button>
+                <button class="modal-btn btn-confirm" onclick="executeDelete()" data-i18n="delete">删除</button>
             </div>
         </div>
     </div>
 
     <div class="modal-overlay" id="help-modal">
         <div class="modal-box" style="max-width: 360px; text-align: left;">
-            <div class="modal-title" style="text-align: center;">使用说明</div>
+            <div class="modal-title" style="text-align: center;" data-i18n="help">使用说明</div>
             <div class="modal-desc" style="text-align: left;">
-                <p><strong>1. 文件存放位置：</strong></p>
-                <p>• 电子书（.txt / .epub）请存放在 <code>/books</code> 目录下。</p>
-                <p>• 字体文件（.bin）请存放在 <code>/fonts</code> 目录下。</p>
+                <p data-i18n="help_storage_title" data-i18n-html><strong>1. 文件存放位置：</strong></p>
+                <p data-i18n="help_books" data-i18n-html>• 电子书（.txt / .epub）请存放在 <code>/books</code> 目录下。</p>
+                <p data-i18n="help_fonts" data-i18n-html>• 字体文件（.bin）请存放在 <code>/fonts</code> 目录下。</p>
                 <br>
-                <p><strong>2. 传输注意事项：</strong></p>
-                <p>• <strong>重要：</strong>在传输文件前，请先在下方的“设备文件”浏览器中<strong>进入对应的文件夹</strong>（例如进入 <code>/books</code> 文件夹），然后再点击“开始发送”。文件将会上传到当前显示的路径下。</p>
-                <p>• 可以一次选择多个文件，它们会按顺序逐个上传。如果当前文件夹里已有同名文件，会先询问是否覆盖，选择取消就跳过这个文件。</p>
+                <p data-i18n="help_transfer_title" data-i18n-html><strong>2. 传输注意事项：</strong></p>
+                <p data-i18n="help_transfer_folder" data-i18n-html>• <strong>重要：</strong>在传输文件前，请先在下方的“设备文件”浏览器中<strong>进入对应的文件夹</strong>（例如进入 <code>/books</code> 文件夹），然后再点击“开始发送”。文件将会上传到当前显示的路径下。</p>
+                <p data-i18n="help_transfer_multiple" data-i18n-html>• 可以一次选择多个文件，它们会按顺序逐个上传。如果当前文件夹里已有同名文件，会先询问是否覆盖，选择取消就跳过这个文件。</p>
                 <br>
-                <p><strong>3. 字体生成功能：</strong></p>
-                <p>• 切换到“字体转换”标签，可以选择本地的 <code>.ttf</code> 字体文件，设置字号后转换为设备支持的 <code>.bin</code> 格式。</p>
-                <p>• 转换完成后，可以直接“传输至设备”，默认会保存到 <code>/fonts</code> 目录。</p>
+                <p data-i18n="help_font_title" data-i18n-html><strong>3. 字体生成功能：</strong></p>
+                <p data-i18n="help_font_convert" data-i18n-html>• 切换到“字体转换”标签，可以选择本地的 <code>.ttf</code> 字体文件，设置字号后转换为设备支持的 <code>.bin</code> 格式。</p>
+                <p data-i18n="help_font_upload" data-i18n-html>• 转换完成后，可以直接“传输至设备”，默认会保存到 <code>/fonts</code> 目录。</p>
             </div>
             <div class="modal-actions">
-                <button class="modal-btn btn-cancel" style="background: var(--primary); color: white; width: 100%;" onclick="closeHelp()">知道了</button>
+                <button class="modal-btn btn-cancel" style="background: var(--primary); color: white; width: 100%;" onclick="closeHelp()" data-i18n="got_it">知道了</button>
             </div>
         </div>
     </div>
 
     <script>
+        const I18N = {
+            en: {
+                page_title: 'M5Paper Resource Transfer',
+                page_heading: 'Resource Transfer',
+                help: 'Help',
+                file_transfer: 'File Transfer',
+                font_conversion: 'Font Converter',
+                choose_files: 'Tap to choose files (multiple allowed)',
+                start_send: 'Send',
+                transferring: 'Sending...',
+                current_file_placeholder: 'Current file...',
+                transfer_complete: 'Transfer complete',
+                transfer_partial: 'Some transfers failed',
+                transfer_failed: 'Transfer failed',
+                transfer_skipped: 'Transfer skipped',
+                retry_failed: 'Retry failed files',
+                new_transfer: 'New transfer',
+                choose_ttf: 'Tap to choose a .ttf font',
+                target_size: 'Font size',
+                unit_px: 'px',
+                font_version: 'Font version',
+                font_version_tooltip: 'Clear: higher detail and larger files; Compact: much smaller files, but more jagged edges.',
+                font_clear: 'Clear',
+                font_smooth: 'Compact',
+                start_convert: 'Convert',
+                parsing_font: 'Parsing font...',
+                conversion_complete: 'Conversion complete',
+                download_local: 'Download',
+                send_to_device: 'Send to device',
+                convert_another: 'Convert another font',
+                device_files: 'Device files',
+                back: 'Back',
+                loading: 'Loading...',
+                load_failed: 'Loading failed',
+                empty_folder: 'Empty folder',
+                delete_title: 'Confirm deletion',
+                delete_file_generic: 'Delete this file?',
+                delete_file_named: 'Delete file<br><strong style="color:var(--text-main)">{name}</strong>?<br>This cannot be undone.',
+                cancel: 'Cancel',
+                delete: 'Delete',
+                delete_failed: 'Could not delete file',
+                got_it: 'Got it',
+                help_storage_title: '<strong>1. Storage locations:</strong>',
+                help_books: '• Store e-books (.txt / .epub) in <code>/books</code>.',
+                help_fonts: '• Store font files (.bin) in <code>/fonts</code>.',
+                help_transfer_title: '<strong>2. Transfer notes:</strong>',
+                help_transfer_folder: '• <strong>Important:</strong> Before sending files, <strong>open the destination folder</strong> in “Device files” below (for example, <code>/books</code>), then tap “Send”. Files are uploaded to the displayed path.',
+                help_transfer_multiple: '• You can select multiple files; they upload one at a time. If a file with the same name exists, you will be asked whether to overwrite it. Cancel skips that file.',
+                help_font_title: '<strong>3. Font generation:</strong>',
+                help_font_convert: '• On the “Font Converter” tab, choose a local <code>.ttf</code> font and set its size to create a device-compatible <code>.bin</code> file.',
+                help_font_upload: '• After conversion, tap “Send to device” to save it to <code>/fonts</code>.',
+                files_selected: '{count} files selected',
+                start_send_size: 'Send ({size} {unit})',
+                overall_progress: 'Overall ({current} / {total})',
+                current_file: 'Current: {name}',
+                transferring_file: 'Sending: {name}',
+                overwrite_confirm: '“{name}” already exists. Overwrite it?\nChoose Cancel to skip this file.',
+                skipped_files: 'Skipped: {count}',
+                summary_success: 'Uploaded: {count}',
+                summary_skipped: 'Skipped: {count}',
+                summary_failed: 'Failed ({count}): {names}',
+                summary_separator: ', ',
+                name_separator: ', ',
+                ttf_only: 'Only .ttf files are supported',
+                conversion_failed: 'Font conversion failed. Check whether the file is damaged.',
+                rendering_characters: 'Rendering characters {current}/{total}',
+                sending_to_device: 'Sending to device...',
+                font_saved: 'Font [{name}] was saved to /fonts on the device!',
+                transfer_failed_alert: 'Transfer failed',
+                folder: 'Folder',
+                unit_b: 'B',
+                unit_kb: 'KB',
+                unit_mb: 'MB',
+                unit_gb: 'GB'
+            },
+            ru: {
+                page_title: 'M5Paper — передача ресурсов',
+                page_heading: 'Передача файлов',
+                help: 'Справка',
+                file_transfer: 'Передача',
+                font_conversion: 'Конвертер',
+                choose_files: 'Нажмите, чтобы выбрать файлы',
+                start_send: 'Отправить',
+                transferring: 'Отправка...',
+                current_file_placeholder: 'Текущий файл...',
+                transfer_complete: 'Передача завершена',
+                transfer_partial: 'Часть файлов не отправлена',
+                transfer_failed: 'Ошибка передачи',
+                transfer_skipped: 'Передача пропущена',
+                retry_failed: 'Повторить ошибки',
+                new_transfer: 'Новая передача',
+                choose_ttf: 'Нажмите, чтобы выбрать шрифт .ttf',
+                target_size: 'Размер шрифта',
+                unit_px: 'px',
+                font_version: 'Версия шрифта',
+                font_version_tooltip: 'Чёткий: выше детализация, больше размер; Компактный: намного меньше размер, но заметнее зубчатость краёв.',
+                font_clear: 'Чёткий',
+                font_smooth: 'Компактный',
+                start_convert: 'Преобразовать',
+                parsing_font: 'Анализ шрифта...',
+                conversion_complete: 'Преобразование завершено',
+                download_local: 'Скачать',
+                send_to_device: 'На устройство',
+                convert_another: 'Другой шрифт',
+                device_files: 'Файлы устройства',
+                back: 'Назад',
+                loading: 'Загрузка...',
+                load_failed: 'Ошибка загрузки',
+                empty_folder: 'Пустая папка',
+                delete_title: 'Подтвердите удаление',
+                delete_file_generic: 'Удалить этот файл?',
+                delete_file_named: 'Удалить файл<br><strong style="color:var(--text-main)">{name}</strong>?<br>Действие необратимо.',
+                cancel: 'Отмена',
+                delete: 'Удалить',
+                delete_failed: 'Не удалось удалить файл',
+                got_it: 'Понятно',
+                help_storage_title: '<strong>1. Расположение файлов:</strong>',
+                help_books: '• Электронные книги (.txt / .epub) храните в <code>/books</code>.',
+                help_fonts: '• Файлы шрифтов (.bin) храните в <code>/fonts</code>.',
+                help_transfer_title: '<strong>2. Передача файлов:</strong>',
+                help_transfer_folder: '• <strong>Важно:</strong> перед отправкой <strong>откройте нужную папку</strong> в разделе «Файлы устройства» ниже (например, <code>/books</code>) и нажмите «Отправить». Файлы загружаются в отображаемую папку.',
+                help_transfer_multiple: '• Можно выбрать несколько файлов: они загружаются по очереди. При совпадении имён появится запрос на перезапись. Нажмите «Отмена», чтобы пропустить файл.',
+                help_font_title: '<strong>3. Создание шрифтов:</strong>',
+                help_font_convert: '• На вкладке «Конвертер» выберите локальный шрифт <code>.ttf</code> и размер, чтобы создать совместимый с устройством файл <code>.bin</code>.',
+                help_font_upload: '• После преобразования нажмите «На устройство»: файл сохранится в <code>/fonts</code>.',
+                files_selected: 'Выбрано файлов: {count}',
+                start_send_size: 'Отправить ({size} {unit})',
+                overall_progress: 'Общий прогресс ({current} / {total})',
+                current_file: 'Файл: {name}',
+                transferring_file: 'Отправка: {name}',
+                overwrite_confirm: 'Файл «{name}» уже существует. Перезаписать?\nНажмите «Отмена», чтобы пропустить его.',
+                skipped_files: 'Пропущено файлов: {count}',
+                summary_success: 'Загружено: {count}',
+                summary_skipped: 'Пропущено: {count}',
+                summary_failed: 'Ошибки ({count}): {names}',
+                summary_separator: ', ',
+                name_separator: ', ',
+                ttf_only: 'Поддерживаются только файлы .ttf',
+                conversion_failed: 'Не удалось преобразовать шрифт. Проверьте, не повреждён ли файл.',
+                rendering_characters: 'Отрисовка символов {current}/{total}',
+                sending_to_device: 'Отправка на устройство...',
+                font_saved: 'Шрифт [{name}] сохранён в /fonts на устройстве!',
+                transfer_failed_alert: 'Ошибка передачи',
+                folder: 'Папка',
+                unit_b: 'Б',
+                unit_kb: 'КБ',
+                unit_mb: 'МБ',
+                unit_gb: 'ГБ'
+            },
+            zh: {
+                page_title: 'M5Paper 资源传输',
+                page_heading: '资源传输',
+                help: '使用说明',
+                file_transfer: '文件传输',
+                font_conversion: '字体转换',
+                choose_files: '点击选择文件（可多选）',
+                start_send: '开始发送',
+                transferring: '正在传输...',
+                current_file_placeholder: '当前文件...',
+                transfer_complete: '传输完成',
+                transfer_partial: '部分传输失败',
+                transfer_failed: '传输失败',
+                transfer_skipped: '已跳过传输',
+                retry_failed: '重试失败的文件',
+                new_transfer: '新的传输',
+                choose_ttf: '点击选择 .ttf 字体',
+                target_size: '目标字号',
+                unit_px: 'px',
+                font_version: '字体版本',
+                font_version_tooltip: '清晰：高精细度，但体积较大；流畅：高流畅度（体积极小），但边缘有较明显锯齿。',
+                font_clear: '清晰',
+                font_smooth: '流畅',
+                start_convert: '开始转换',
+                parsing_font: '正在解析字体...',
+                conversion_complete: '转换完成',
+                download_local: '下载到本地',
+                send_to_device: '传输至设备',
+                convert_another: '继续转换其他',
+                device_files: '设备文件',
+                back: '返回',
+                loading: '加载中...',
+                load_failed: '加载失败',
+                empty_folder: '空文件夹',
+                delete_title: '确认删除',
+                delete_file_generic: '你确定要删除该文件吗？',
+                delete_file_named: '确定要删除文件<br><strong style="color:var(--text-main)">{name}</strong> 吗？<br>此操作不可恢复。',
+                cancel: '取消',
+                delete: '删除',
+                delete_failed: '删除失败',
+                got_it: '知道了',
+                help_storage_title: '<strong>1. 文件存放位置：</strong>',
+                help_books: '• 电子书（.txt / .epub）请存放在 <code>/books</code> 目录下。',
+                help_fonts: '• 字体文件（.bin）请存放在 <code>/fonts</code> 目录下。',
+                help_transfer_title: '<strong>2. 传输注意事项：</strong>',
+                help_transfer_folder: '• <strong>重要：</strong>在传输文件前，请先在下方的“设备文件”浏览器中<strong>进入对应的文件夹</strong>（例如进入 <code>/books</code> 文件夹），然后再点击“开始发送”。文件将会上传到当前显示的路径下。',
+                help_transfer_multiple: '• 可以一次选择多个文件，它们会按顺序逐个上传。如果当前文件夹里已有同名文件，会先询问是否覆盖，选择取消就跳过这个文件。',
+                help_font_title: '<strong>3. 字体生成功能：</strong>',
+                help_font_convert: '• 切换到“字体转换”标签，可以选择本地的 <code>.ttf</code> 字体文件，设置字号后转换为设备支持的 <code>.bin</code> 格式。',
+                help_font_upload: '• 转换完成后，可以直接“传输至设备”，默认会保存到 <code>/fonts</code> 目录。',
+                files_selected: '已选择 {count} 个文件',
+                start_send_size: '开始发送 ({size} {unit})',
+                overall_progress: '总进度（{current} / {total}）',
+                current_file: '当前：{name}',
+                transferring_file: '正在传输：{name}',
+                overwrite_confirm: '「{name}」已存在，是否覆盖？\n点「取消」跳过这个文件。',
+                skipped_files: '已跳过 {count} 个文件',
+                summary_success: '成功 {count} 个',
+                summary_skipped: '跳过 {count} 个',
+                summary_failed: '失败 {count} 个：{names}',
+                summary_separator: '，',
+                name_separator: '、',
+                ttf_only: '仅支持 .ttf 格式文件',
+                conversion_failed: '字体转换失败，请检查文件是否损坏。',
+                rendering_characters: '正在渲染字符 {current}/{total}',
+                sending_to_device: '正在传输至设备...',
+                font_saved: '字体 [{name}] 已成功保存至设备 /fonts 目录！',
+                transfer_failed_alert: '传输失败',
+                folder: '文件夹',
+                unit_b: 'B',
+                unit_kb: 'KB',
+                unit_mb: 'MB',
+                unit_gb: 'GB'
+            }
+        };
+
+        let currentLanguage = 'en';
+
+        function t(key, params = {}) {
+            const value = I18N[currentLanguage][key] || I18N.en[key] || key;
+            return value.replace(/\{(\w+)\}/g, (match, name) =>
+                Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+            );
+        }
+
+        function detectLanguage() {
+            try {
+                const saved = localStorage.getItem('m5paper-transfer-language');
+                if (I18N[saved]) return saved;
+            } catch (e) {}
+            const locales = Array.isArray(navigator.languages) && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language || 'en'];
+            for (const locale of locales) {
+                const language = String(locale).toLowerCase();
+                if (language.startsWith('en')) return 'en';
+                if (language.startsWith('ru')) return 'ru';
+                if (language.startsWith('zh')) return 'zh';
+            }
+            return 'en';
+        }
+
+        function applyLanguage() {
+            document.documentElement.lang = currentLanguage === 'zh' ? 'zh-CN' : currentLanguage;
+            document.title = t('page_title');
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const text = t(el.getAttribute('data-i18n'));
+                if (el.hasAttribute('data-i18n-html')) {
+                    el.innerHTML = text;
+                } else {
+                    el.textContent = text;
+                }
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+            });
+            document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                el.title = t(el.getAttribute('data-i18n-title'));
+            });
+            document.querySelectorAll('.language-option').forEach(el => {
+                const active = el.getAttribute('data-lang') === currentLanguage;
+                el.classList.toggle('active', active);
+                el.setAttribute('aria-pressed', String(active));
+            });
+            refreshDynamicTexts();
+        }
+
+        function setLanguage(language) {
+            if (!I18N[language]) return;
+            currentLanguage = language;
+            try {
+                localStorage.setItem('m5paper-transfer-language', language);
+            } catch (e) {}
+            applyLanguage();
+        }
+
         // DOM 元素 - TXT
         const fileInput = document.getElementById('file-input');
         const fileNameDisplay = document.getElementById('file-name-display');
@@ -486,25 +792,91 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
         const uploadSummary = document.getElementById('upload-summary');
         const retryBtn = document.getElementById('retry-btn');
         let failedFiles = [];
+        let lastResult = { done: 1, failed: 0 };
+        let lastUploadSummary = null;
+        let uploadProgressState = null;
 
-        function setResultBanner(done, failed) {
+        function renderResultBanner() {
+            const { done, failed } = lastResult;
+            let titleKey;
             if (failed === 0 && done > 0) {
                 resultIcon.textContent = '✓';
                 resultIcon.style.backgroundColor = 'var(--success)';
-                resultTitle.textContent = '传输完成';
+                titleKey = 'transfer_complete';
             } else if (failed > 0 && done > 0) {
                 resultIcon.textContent = '!';
                 resultIcon.style.backgroundColor = 'var(--warning)';
-                resultTitle.textContent = '部分传输失败';
+                titleKey = 'transfer_partial';
             } else if (failed > 0) {
                 resultIcon.textContent = '✕';
                 resultIcon.style.backgroundColor = 'var(--danger)';
-                resultTitle.textContent = '传输失败';
+                titleKey = 'transfer_failed';
             } else {
                 resultIcon.textContent = '–';
                 resultIcon.style.backgroundColor = 'var(--text-sub)';
-                resultTitle.textContent = '已跳过传输';
+                titleKey = 'transfer_skipped';
             }
+            resultTitle.textContent = t(titleKey);
+        }
+
+        function setResultBanner(done, failed) {
+            lastResult = { done, failed };
+            renderResultBanner();
+        }
+
+        function renderUploadSelection() {
+            const files = fileInput.files ? Array.from(fileInput.files) : [];
+            if (files.length === 0) {
+                fileNameDisplay.textContent = '';
+                uploadBtn.textContent = t('start_send');
+                return;
+            }
+            const totalKb = files.reduce((sum, f) => sum + f.size, 0) / 1024;
+            fileNameDisplay.textContent = files.length === 1
+                ? files[0].name
+                : t('files_selected', { count: files.length });
+            uploadBtn.textContent = t('start_send_size', { size: totalKb.toFixed(1), unit: t('unit_kb') });
+        }
+
+        function renderUploadProgress() {
+            if (!uploadProgressState) return;
+            const { file, index, total } = uploadProgressState;
+            if (total > 1) {
+                progressLabel.textContent = t('overall_progress', { current: index + 1, total });
+                fileProgressLabel.textContent = t('current_file', { name: file.name });
+            } else {
+                progressLabel.textContent = t('transferring_file', { name: file.name });
+            }
+        }
+
+        function renderUploadSummary() {
+            if (!lastUploadSummary) return;
+            const { done, skipped, failed, skippedOnly } = lastUploadSummary;
+            if (skippedOnly) {
+                uploadSummary.textContent = t('skipped_files', { count: skipped });
+                return;
+            }
+            const parts = [t('summary_success', { count: done })];
+            if (skipped) parts.push(t('summary_skipped', { count: skipped }));
+            if (failed.length) {
+                parts.push(t('summary_failed', {
+                    count: failed.length,
+                    names: failed.map(f => f.name).join(t('name_separator'))
+                }));
+            }
+            uploadSummary.textContent = parts.join(t('summary_separator'));
+        }
+
+        let currentFiles = null;
+
+        function refreshDynamicTexts() {
+            renderResultBanner();
+            renderUploadSelection();
+            renderUploadProgress();
+            renderUploadSummary();
+            renderTtfProgress();
+            if (currentFiles) renderFiles(currentFiles);
+            if (fileToDelete) renderDeleteModal();
         }
 
         function resetUploadState() {
@@ -516,7 +888,9 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             fileNameDisplay.textContent = '';
             uploadHint.style.display = 'block';
             uploadBtn.disabled = true;
-            uploadBtn.textContent = '开始发送';
+            uploadBtn.textContent = t('start_send');
+            uploadProgressState = null;
+            lastUploadSummary = null;
             setOverallProgress(0);
             setFileProgress(0);
             setResultBanner(1, 0);
@@ -524,12 +898,9 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 
         fileInput.addEventListener('change', function() {
             if (this.files && this.files.length > 0) {
-                const files = Array.from(this.files);
-                const totalKb = files.reduce((sum, f) => sum + f.size, 0) / 1024;
                 uploadHint.style.display = 'none';
-                fileNameDisplay.textContent = files.length === 1 ? files[0].name : '已选择 ' + files.length + ' 个文件';
                 uploadBtn.disabled = false;
-                uploadBtn.textContent = '开始发送 (' + totalKb.toFixed(1) + ' KB)';
+                renderUploadSelection();
             } else {
                 resetUploadState();
             }
@@ -565,12 +936,11 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
         function uploadOne(file, index, total, completedBytes, totalBytes) {
             return new Promise(resolve => {
                 const isBatch = total > 1;
+                uploadProgressState = { file, index, total };
+                renderUploadProgress();
                 if (isBatch) {
-                    progressLabel.textContent = '总进度（' + (index + 1) + ' / ' + total + '）';
-                    fileProgressLabel.textContent = '当前：' + file.name;
                     setFileProgress(0);
                 } else {
-                    progressLabel.textContent = '正在传输：' + file.name;
                     setOverallProgress(0);
                 }
 
@@ -584,6 +954,7 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                 };
                 const finish = ok => {
                     if (stallTimer) clearTimeout(stallTimer);
+                    uploadProgressState = null;
                     resolve(ok);
                 };
 
@@ -620,7 +991,7 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             let skipped = 0;
             for (const file of files) {
                 if (existing.has(file.name.toLowerCase()) &&
-                    !confirm('「' + file.name + '」已存在，是否覆盖？\n点「取消」跳过这个文件。')) {
+                    !confirm(t('overwrite_confirm', { name: file.name }))) {
                     skipped++;
                 } else {
                     queue.push(file);
@@ -632,7 +1003,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                 stepProgress.style.display = 'none';
                 stepSuccess.style.display = 'flex';
                 setResultBanner(0, 0);
-                uploadSummary.textContent = '已跳过 ' + skipped + ' 个文件';
+                lastUploadSummary = { done: 0, skipped, failed: [], skippedOnly: true };
+                renderUploadSummary();
                 retryBtn.style.display = 'none';
                 return;
             }
@@ -667,12 +1039,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             stepProgress.style.display = 'none';
             stepSuccess.style.display = 'flex';
             setResultBanner(done, failedFiles.length);
-            let summary = '成功 ' + done + ' 个';
-            if (skipped) summary += '，跳过 ' + skipped + ' 个';
-            if (failedFiles.length) {
-                summary += '，失败 ' + failedFiles.length + ' 个：' + failedFiles.map(f => f.name).join('、');
-            }
-            uploadSummary.textContent = summary;
+            lastUploadSummary = { done, skipped, failed: failedFiles, skippedOnly: false };
+            renderUploadSummary();
             retryBtn.style.display = failedFiles.length ? 'block' : 'none';
             loadDirectory(currentPath);
         }
@@ -700,6 +1068,12 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
         const ttfUploadHint = document.getElementById('ttf-upload-hint');
         const ttfConvertBtn = document.getElementById('ttf-convert-btn');
         const ttfVersionSelector = document.getElementById('ttf-version-selector');
+        let ttfProgressState = null;
+
+        function renderTtfProgress() {
+            if (!ttfProgressState) return;
+            document.getElementById('ttf-progress-text').textContent = t(ttfProgressState.key, ttfProgressState);
+        }
 
         ttfVersionSelector.addEventListener('click', function(e) {
             const option = e.target.closest('.version-option');
@@ -718,7 +1092,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             ttfNameDisplay.textContent = '';
             ttfUploadHint.style.display = 'block';
             ttfConvertBtn.disabled = true;
-            ttfConvertBtn.textContent = '开始转换';
+            ttfConvertBtn.textContent = t('start_convert');
+            ttfProgressState = null;
             generatedBinBlob = null;
             
             selectedFontVersion = 3;
@@ -735,7 +1110,7 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             if (this.files && this.files.length > 0) {
                 const file = this.files[0];
                 if (!file.name.toLowerCase().endsWith('.ttf')) {
-                    alert('仅支持 .ttf 格式文件');
+                    alert(t('ttf_only'));
                     resetTtfState();
                     return;
                 }
@@ -762,6 +1137,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 
             document.getElementById('ttf-step-select').style.display = 'none';
             document.getElementById('ttf-step-progress').style.display = 'block';
+            ttfProgressState = { key: 'parsing_font' };
+            renderTtfProgress();
             
             try {
                 const arrayBuffer = await file.arrayBuffer();
@@ -769,14 +1146,15 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                     const percent = Math.floor((current / total) * 100);
                     document.getElementById('ttf-progress-bar').style.width = percent + '%';
                     document.getElementById('ttf-progress-percent').textContent = percent + '%';
-                    document.getElementById('ttf-progress-text').textContent = `正在渲染字符 ${current}/${total}`;
+                    ttfProgressState = { key: 'rendering_characters', current, total };
+                    renderTtfProgress();
                 });
                 
                 document.getElementById('ttf-step-progress').style.display = 'none';
                 document.getElementById('ttf-step-success').style.display = 'flex';
             } catch (err) {
                 console.error(err);
-                alert("字体转换失败，请检查文件是否损坏。");
+                alert(t('conversion_failed'));
                 resetTtfState();
             }
         });
@@ -798,7 +1176,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             
             document.getElementById('ttf-step-success').style.display = 'none';
             document.getElementById('ttf-step-progress').style.display = 'block';
-            document.getElementById('ttf-progress-text').textContent = '正在传输至设备...';
+            ttfProgressState = { key: 'sending_to_device' };
+            renderTtfProgress();
             document.getElementById('ttf-progress-bar').style.width = '0%';
             document.getElementById('ttf-progress-percent').textContent = '0%';
 
@@ -821,18 +1200,18 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
             xhr.onload = function() {
                 if (xhr.status === 200) {
                     setTimeout(() => {
-                        alert(`字体 [${fileName}] 已成功保存至设备 /fonts 目录！`);
+                        alert(t('font_saved', { name: fileName }));
                         resetTtfState();
                         loadDirectory('/fonts');
                     }, 500);
                 } else {
-                    alert('传输失败');
+                    alert(t('transfer_failed_alert'));
                     resetTtfState();
                 }
             };
 
             xhr.onerror = function() {
-                alert('传输失败');
+                alert(t('transfer_failed_alert'));
                 resetTtfState();
             };
 
@@ -1072,19 +1451,29 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
 
         /* === 下方设备文件浏览器逻辑 === */
         function formatSize(bytes) {
-            if (bytes === 0) return '0 B';
+            if (bytes === 0) return '0 ' + t('unit_b');
             const k = 1024;
-            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const sizes = [t('unit_b'), t('unit_kb'), t('unit_mb'), t('unit_gb')];
             const i = Math.floor(Math.log(bytes) / Math.log(k));
             return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function setFileListMessage(key, color) {
+            fileListEl.innerHTML = '';
+            const item = document.createElement('li');
+            item.style.cssText = 'text-align:center; padding: 20px; font-size: 14px;';
+            item.style.color = color;
+            item.setAttribute('data-i18n', key);
+            item.textContent = t(key);
+            fileListEl.appendChild(item);
         }
 
         function loadDirectory(path) {
             currentPath = path;
             currentPathEl.textContent = path;
             btnBack.disabled = (path === '/');
-            
-            fileListEl.innerHTML = '<li style="text-align:center; padding: 20px; color:var(--text-sub); font-size: 14px;">加载中...</li>';
+            currentFiles = null;
+            setFileListMessage('loading', 'var(--text-sub)');
             
             fetch(`/api/list?path=${encodeURIComponent(path)}`)
                 .then(response => {
@@ -1098,14 +1487,15 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                 })
                 .catch(error => {
                     console.error('Error loading directory:', error);
-                    fileListEl.innerHTML = '<li style="text-align:center; padding: 20px; color:red; font-size: 14px;">加载失败</li>';
+                    setFileListMessage('load_failed', 'red');
                 });
         }
 
         function renderFiles(files) {
+            currentFiles = files;
             fileListEl.innerHTML = '';
             if (files.length === 0) {
-                fileListEl.innerHTML = '<li style="text-align:center; padding: 20px; color:var(--text-sub); font-size: 14px;">空文件夹</li>';
+                setFileListMessage('empty_folder', 'var(--text-sub)');
                 return;
             }
 
@@ -1118,13 +1508,13 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                 const li = document.createElement('li');
                 li.className = 'file-item';
                 const icon = file.isDir ? '📁' : '📄';
-                const metaText = file.isDir ? '文件夹' : formatSize(file.size);
+                const metaText = file.isDir ? t('folder') : formatSize(file.size);
                 
                 li.innerHTML = `
                     <div class="item-icon ${file.isDir ? 'icon-dir' : 'icon-file'}">${icon}</div>
                     <div class="item-info">
                         <div class="item-name">${file.name}</div>
-                        <div class="item-meta">${metaText}</div>
+                        <div class="item-meta" ${file.isDir ? 'data-i18n="folder"' : ''}>${metaText}</div>
                     </div>
                 `;
 
@@ -1160,9 +1550,15 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
         const deleteModal = document.getElementById('delete-modal');
         const deleteModalDesc = document.getElementById('delete-modal-desc');
 
+        function renderDeleteModal() {
+            const name = document.createElement('div');
+            name.textContent = fileToDelete;
+            deleteModalDesc.innerHTML = t('delete_file_named', { name: name.innerHTML });
+        }
+
         function openDeleteModal(fileName) {
             fileToDelete = fileName;
-            deleteModalDesc.innerHTML = `确定要删除文件<br><strong style="color:var(--text-main)">${fileName}</strong> 吗？<br>此操作不可恢复。`;
+            renderDeleteModal();
             deleteModal.style.display = 'flex';
             setTimeout(() => deleteModal.classList.add('show'), 10);
         }
@@ -1184,12 +1580,12 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
                             closeDeleteModal();
                             loadDirectory(currentPath);
                         } else {
-                            alert('删除失败');
+                            alert(t('delete_failed'));
                         }
                     })
                     .catch(error => {
                         console.error('Error deleting file:', error);
-                        alert('删除失败');
+                        alert(t('delete_failed'));
                     });
             }
         }
@@ -1209,6 +1605,8 @@ function Tree(){this.table=new Uint16Array(16),this.trans=new Uint16Array(288)}f
         }
 
         // 初始化
+        currentLanguage = detectLanguage();
+        applyLanguage();
         document.addEventListener("DOMContentLoaded", () => {
             loadDirectory('/');
         });
