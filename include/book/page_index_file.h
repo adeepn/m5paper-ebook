@@ -34,7 +34,8 @@ struct IndexKey {
 // FNV-1a; stable across builds, used for the font path in IndexKey.
 uint32_t HashString(const std::string& s);
 
-// "/configs/<file name>.idx" for a book path like "/books/<file name>".
+// "/configs/<file name>.idx" for a root book, or the bounded FAT-safe name
+// from BookConfigPath() for a nested book.
 std::string IndexPathForBook(const std::string& book_path);
 
 // Loads page start offsets. Returns false (and leaves `pages` empty) when the

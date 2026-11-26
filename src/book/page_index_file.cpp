@@ -1,5 +1,6 @@
 #include "book/page_index_file.h"
 #include "hal/storage.h"
+#include "book/book_path.h"
 #include "core/sd_path.h"
 
 #include <algorithm>
@@ -66,11 +67,7 @@ uint32_t HashString(const std::string& s) {
 }
 
 std::string IndexPathForBook(const std::string& book_path) {
-  size_t last_slash = book_path.find_last_of('/');
-  std::string filename = (last_slash == std::string::npos)
-                             ? book_path
-                             : book_path.substr(last_slash + 1);
-  return "/configs/" + filename + ".idx";
+  return BookConfigPath(book_path, ".idx");
 }
 
 bool LoadPageIndex(const std::string& idx_path, const IndexKey& key,

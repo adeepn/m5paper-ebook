@@ -135,6 +135,8 @@ void SortBooks(std::vector<BookInfo>* books, core::BookshelfSort mode) {
   std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
     const BookInfo& a = (*books)[i];
     const BookInfo& b = (*books)[j];
+    if (a.is_folder != b.is_folder) return a.is_folder;
+    if (a.is_folder) return tie_title(i, j);
     switch (mode) {
       case core::BookshelfSort::kRecentRead: {
         const int ba = RecentReadBucket(a);

@@ -37,6 +37,7 @@ const char* const kStrings[static_cast<size_t>(Str::kCount)][3] = {
     {"Finished", "Прочитана", "已读完"},
     {"Unread", "Не начата", "未读"},
     {"No books found.", "Книги не найдены.", "未找到书籍。"},
+    {"Folder", "Папка", "文件夹"},
     {"Font missing, using built-in font", "Нет шрифта, включён встроенный",
      "字体文件缺失，正在使用内置字体"},
     {"Upload a font via \"Transfer\"", "Загрузите шрифт через Передачу",

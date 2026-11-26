@@ -10,13 +10,18 @@
 #include <cstring>
 #include <string>
 
+#include "book/book_path.h"
 #include "book/book_toc.h"
 #include "book/epub_book.h"
+#include "book/reading_records.h"
 #include "core/perf_trace.h"
 #include "core/sd_path.h"
 #include "hal/storage.h"
 
 namespace {
+
+constexpr size_t kMaxEntriesPerFolder = 256;
+constexpr int kMaxFolderDepth = 4;
 
 std::string TrimLine(const char* s) {
   const char* begin = s;
@@ -44,14 +49,43 @@ bool EndsWithAsciiCaseInsensitive(const std::string& s, const char* suffix) {
 }
 
 bool IsSupportedBookName(const std::string& filename) {
-  if (filename.empty() || filename[0] == '.') return false;
   return EndsWithAsciiCaseInsensitive(filename, ".txt") ||
          EndsWithAsciiCaseInsensitive(filename, ".epub");
+}
+
+int FolderDepth(const std::string& folder) {
+  if (folder.empty()) return 0;
+  return 1 + static_cast<int>(std::count(folder.begin(), folder.end(), '/'));
+}
+
+std::string JoinRelativePath(const std::string& folder,
+                             const std::string& name) {
+  return folder.empty() ? name : folder + "/" + name;
 }
 
 }  // namespace
 
 void Bookshelf::init() { refresh(); }
+
+bool Bookshelf::enterFolder(const std::string& folder) {
+  if (!reader::book::IsValidBookRelativePath(folder) ||
+      FolderDepth(folder) > kMaxFolderDepth) {
+    return false;
+  }
+  current_folder_ = folder;
+  return true;
+}
+
+bool Bookshelf::leaveFolder() {
+  if (current_folder_.empty()) return false;
+  const size_t slash = current_folder_.find_last_of('/');
+  if (slash == std::string::npos) {
+    current_folder_.clear();
+  } else {
+    current_folder_.erase(slash);
+  }
+  return true;
+}
 
 void Bookshelf::refresh(reader::core::BookshelfSort sort_mode,
                         uint32_t* io_read_seq) {
@@ -59,21 +93,17 @@ void Bookshelf::refresh(reader::core::BookshelfSort sort_mode,
   bookList.clear();
   uint32_t max_seq = 0;
 
-  std::string last_read_filename;
-  if (FILE* gcfg =
-          std::fopen(reader::core::SdPath("/configs/global.cfg").c_str(), "r")) {
-    char line[320];
-    if (std::fgets(line, sizeof(line), gcfg)) {
-      const std::string path = TrimLine(line);
-      const size_t slash = path.find_last_of('/');
-      last_read_filename =
-          (slash == std::string::npos) ? path : path.substr(slash + 1);
-    }
-    std::fclose(gcfg);
+  std::string last_read_relative;
+  const std::string last_read_line = reader::book::ReadFirstLineTrimmed(
+      reader::core::SdPath("/configs/global.cfg"));
+  if (!last_read_line.empty()) {
+    last_read_relative = reader::book::BookRelativePath(last_read_line);
   }
 
   // Note: FatFS (`FF_FS_RPATH = 0`) rejects trailing slashes in `opendir`.
-  const std::string books_dir = reader::core::SdPath("/books");
+  const std::string relative_dir =
+      current_folder_.empty() ? "/books" : "/books/" + current_folder_;
+  const std::string books_dir = reader::core::SdPath(relative_dir);
   DIR* dir = ::opendir(books_dir.c_str());
   if (dir == nullptr) {
     reader::hal::ReportSdError();
@@ -83,26 +113,41 @@ void Bookshelf::refresh(reader::core::BookshelfSort sort_mode,
   // Collect entries and close the directory handle first to keep open FD count
   // minimal before reading `.cfg` and `.toc`/`.epub` metadata.
   uint32_t dir_order = 0;
-  while (struct dirent* ent = ::readdir(dir)) {
+  size_t entries_read = 0;
+  while (entries_read < kMaxEntriesPerFolder) {
+    struct dirent* ent = ::readdir(dir);
+    if (ent == nullptr) break;
+    ++entries_read;
     const std::string filename = ent->d_name;
-    if (!IsSupportedBookName(filename)) continue;
+    if (filename.empty() || filename[0] == '.') continue;
+
     struct stat st;
     const std::string full_path = books_dir + "/" + filename;
-    if (::stat(full_path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
+    if (::stat(full_path.c_str(), &st) != 0) continue;
 
     BookInfo info;
-    info.filename = filename;
+    info.filename = JoinRelativePath(current_folder_, filename);
+    info.title = filename;
+    info.dir_order = dir_order++;
+    if (S_ISDIR(st.st_mode)) {
+      if (FolderDepth(current_folder_) >= kMaxFolderDepth) continue;
+      info.is_folder = true;
+      bookList.push_back(std::move(info));
+      continue;
+    }
+    if (!S_ISREG(st.st_mode) || !IsSupportedBookName(filename)) continue;
+
     info.title = reader::book::StripBookExtension(filename);
     info.size = static_cast<uint32_t>(st.st_size);
     info.import_time =
         (st.st_mtime > 0) ? static_cast<uint32_t>(st.st_mtime) : 0u;
-    info.dir_order = dir_order++;
-    info.isLastRead = (filename == last_read_filename);
+    info.isLastRead = (info.filename == last_read_relative);
     bookList.push_back(std::move(info));
   }
   ::closedir(dir);
 
   for (BookInfo& info : bookList) {
+    if (info.is_folder) continue;
     if (reader::book::IsEpubPath(info.filename)) {
       std::string epub_title;
       if (reader::book::ResolveEpubDisplayTitle("/books/" + info.filename,
@@ -112,8 +157,8 @@ void Bookshelf::refresh(reader::core::BookshelfSort sort_mode,
       }
     }
 
-    const std::string cfg_path =
-        reader::core::SdPath("/configs/" + info.filename + ".cfg");
+    const std::string cfg_path = reader::core::SdPath(
+        reader::book::BookConfigPath(info.filename, ".cfg"));
     bool completed = false;
     uint32_t total_bytes = 0;
     int saved_progress = -1;
@@ -159,11 +204,12 @@ void Bookshelf::refresh(reader::core::BookshelfSort sort_mode,
     // Migrate pre-`last_read=` `global.cfg` state once so the previously active
     // book retains its sequence number when another book is opened later.
     for (BookInfo& info : bookList) {
-      if (info.isLastRead && info.has_record && info.last_read_seq == 0) {
+      if (!info.is_folder && info.isLastRead && info.has_record &&
+          info.last_read_seq == 0) {
         *io_read_seq += 1;
         info.last_read_seq = *io_read_seq;
-        const std::string cfg_path =
-            reader::core::SdPath("/configs/" + info.filename + ".cfg");
+        const std::string cfg_path = reader::core::SdPath(
+            reader::book::BookConfigPath(info.filename, ".cfg"));
         if (FILE* f = std::fopen(cfg_path.c_str(), "a")) {
           std::fprintf(f, "last_read=%u\n",
                        static_cast<unsigned>(info.last_read_seq));

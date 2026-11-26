@@ -12,6 +12,7 @@
 #include "core/settings.h"
 
 struct BookInfo {
+  // Path relative to /books for books and folders.
   std::string filename;
   std::string title;
   uint32_t size = 0;
@@ -22,6 +23,7 @@ struct BookInfo {
   uint32_t dir_order = 0;
   bool has_record = false;
   bool isLastRead = false;
+  bool is_folder = false;
 };
 
 namespace reader {

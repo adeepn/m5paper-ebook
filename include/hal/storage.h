@@ -11,8 +11,9 @@
 namespace reader {
 namespace hal {
 
-// Mounts the card at /sd (SPI, 25 MHz) and creates /configs. Expects
-// SPI.begin() to have been called with the SD pins.
+// Mounts the card at /sd (SPI, 25 MHz) and creates /configs plus the nested
+// book-record directory. Expects SPI.begin() to have been called with the SD
+// pins.
 bool MountSd();
 void UnmountSd();
 

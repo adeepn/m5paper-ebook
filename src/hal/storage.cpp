@@ -56,6 +56,7 @@ bool MountSd() {
     }
     if (SD.begin(kSdCsPin, SPI, kClocks[i], "/sd", kSdMaxOpenFiles)) {
       if (!SD.exists("/configs")) SD.mkdir("/configs");
+      if (!SD.exists("/configs/nested")) SD.mkdir("/configs/nested");
       log_i("[sd] mounted at %u kHz, type %d, %llu MB", kClocks[i] / 1000,
             (int)SD.cardType(), SD.cardSize() / (1024 * 1024));
       return true;

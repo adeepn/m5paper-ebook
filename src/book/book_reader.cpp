@@ -1,5 +1,6 @@
 #include "book/book_reader.h"
 #include "hal/storage.h"
+#include "book/book_path.h"
 #include "book/page_layout.h"
 #include "core/perf_trace.h"
 #include <M5Unified.h>
@@ -404,11 +405,8 @@ bool BookReader::jumpToOffset(uint32_t offset, PageFontCache& cache,
 }
 
 uint32_t BookReader::peekSavedOffset(const std::string& book_path) {
-  const size_t last_slash = book_path.find_last_of('/');
-  const std::string filename = (last_slash == std::string::npos)
-                                   ? book_path
-                                   : book_path.substr(last_slash + 1);
-  const std::string config_path = "/configs/" + filename + ".cfg";
+  const std::string config_path =
+      reader::book::BookConfigPath(book_path, ".cfg");
   if (!SD.exists(config_path.c_str())) return 0;
   File cfg_file = SD.open(config_path.c_str(), FILE_READ);
   if (!cfg_file) return 0;
@@ -429,12 +427,10 @@ bool BookReader::saveConfig() {
   PERF_SCOPE("BookReader::saveConfig");
   if (current_book_path.empty()) return false;
   config_dirty_ = false;
-  
-  size_t last_slash = current_book_path.find_last_of('/');
-  std::string filename = (last_slash == std::string::npos) ? current_book_path : current_book_path.substr(last_slash + 1);
-  
-  std::string config_path = "/configs/" + filename + ".cfg";
-  
+
+  const std::string config_path =
+      reader::book::BookConfigPath(current_book_path, ".cfg");
+
   if (SD.exists(config_path.c_str())) {
     SD.remove(config_path.c_str());
   }
@@ -496,11 +492,9 @@ bool BookReader::flushConfigIfIdle(uint32_t now_ms, uint32_t idle_ms) {
 
 bool BookReader::loadConfig(const std::string& book_path) {
   PERF_SCOPE("BookReader::loadConfig");
-  size_t last_slash = book_path.find_last_of('/');
-  std::string filename = (last_slash == std::string::npos) ? book_path : book_path.substr(last_slash + 1);
-  
-  std::string config_path = "/configs/" + filename + ".cfg";
-  
+  const std::string config_path =
+      reader::book::BookConfigPath(book_path, ".cfg");
+
   if (!SD.exists(config_path.c_str())) {
     return false;
   }

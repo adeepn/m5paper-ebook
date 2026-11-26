@@ -43,6 +43,7 @@ enum class Str : uint16_t {
   kStatusFinished,
   kStatusUnread,
   kNoBooks,
+  kFolder,
   kFontMissing,
   kFontMissingUpload,
   kDeleteBookTitle,

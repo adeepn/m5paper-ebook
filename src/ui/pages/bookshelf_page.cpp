@@ -91,6 +91,14 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   const std::vector<BookInfo>& books = bookshelf_.getBookList();
   const bool has_card = ctx.storage.card_present();
   const bool fallback_font = ctx.fonts.IsUsingFallbackBuiltin(&ctx.settings);
+  const std::string& current_folder = bookshelf_.currentFolder();
+  std::string header_title = core::Tr(core::Str::kBookshelf);
+  if (!current_folder.empty()) {
+    const size_t slash = current_folder.find_last_of('/');
+    header_title = "< " + current_folder.substr(slash == std::string::npos
+                                                   ? 0
+                                                   : slash + 1);
+  }
 
   std::string preload;
   const core::Str preload_ids[] = {
@@ -99,10 +107,12 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
       core::Str::kSortProgress,   core::Str::kSortRecentImport,
       core::Str::kLastRead,    core::Str::kStatusLastFinished,
       core::Str::kStatusFinished, core::Str::kStatusUnread,
-      core::Str::kPrevPage,    core::Str::kNextPage,
-      core::Str::kTransfer,    core::Str::kSettings,
-      core::Str::kSleep,       core::Str::kCancel};
+      core::Str::kFolder,      core::Str::kPrevPage,
+      core::Str::kNextPage,    core::Str::kTransfer,
+      core::Str::kSettings,    core::Str::kSleep,
+      core::Str::kCancel};
   for (const core::Str id : preload_ids) preload += core::Tr(id);
+  preload += header_title;
   preload += "<>·/%0123456789.MBKBEPUBTXT ";
   if (!has_card) {
     preload += core::Tr(core::Str::kNoSdCard);
@@ -131,30 +141,41 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
   // Unified 75px header: bookshelf title + book count + borderless sort
   // trigger + battery indicator.
   sort_rect_ = Rect{};
+  back_rect_ = Rect{};
   const int header_text_y = p.CenterY(0, header_h);
-  const std::string title = core::Tr(core::Str::kBookshelf);
-  p.Text(title, 20, header_text_y);
-  int left_end = 20 + p.Width(title);
+  const int book_count = static_cast<int>(std::count_if(
+      books.begin(), books.end(),
+      [](const BookInfo& book) { return !book.is_folder; }));
+  const std::string count_str = std::to_string(book_count);
+  constexpr int kBatteryReserve = 140;
+  constexpr int kRegionGap = 16;
+  int left_end = 20;
   if (has_card) {
-    if (!books.empty()) {
-      const std::string count_str = std::to_string(books.size());
-      p.TextGray(count_str, left_end + 10, header_text_y, kInkSecondary);
-      left_end += 10 + p.Width(count_str);
-    }
     const std::string sort_label =
         book::BookshelfSortName(ctx.settings.bookshelf_sort);
     constexpr int kTriWidth = 12;
     constexpr int kTriGap = 8;
-    constexpr int kRegionGap = 16;
-    // Right edge is reserved for the battery indicator (text + icon).
-    constexpr int kBatteryReserve = 140;
     const int sort_total_w = p.Width(sort_label) + kTriGap + kTriWidth;
-    const int sort_min_x = left_end + kRegionGap;
+    const int count_allowance =
+        book_count > 0 ? 10 + p.Width(count_str) : 0;
+    const int natural_left_end =
+        20 + p.Width(header_title) + count_allowance;
+    const int sort_min_x = natural_left_end + kRegionGap;
     const int sort_max_x =
         screen_w - 20 - kBatteryReserve - kRegionGap - sort_total_w;
     const int sort_text_x =
         std::min(std::max(screen_w / 2 - sort_total_w / 2, sort_min_x),
                  sort_max_x);
+    const int max_title_w = std::max(
+        0, sort_text_x - kRegionGap - 20 - count_allowance);
+    const std::string short_title =
+        Ellipsize(p.cache(), header_title, max_title_w);
+    p.Text(short_title, 20, header_text_y);
+    left_end = 20 + p.Width(short_title);
+    if (book_count > 0) {
+      p.TextGray(count_str, left_end + 10, header_text_y, kInkSecondary);
+      left_end += count_allowance;
+    }
     p.Text(sort_label, sort_text_x, header_text_y);
     const int tri_x = sort_text_x + p.Width(sort_label) + kTriGap;
     const int tri_cy = header_text_y + fs / 2 + 1;
@@ -162,6 +183,14 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
                         tri_x + kTriWidth / 2, tri_cy + 4, TFT_BLACK);
     sort_rect_ = Rect{sort_text_x - kTriGap, 0, sort_total_w + 2 * kTriGap,
                       header_h - 4};
+  } else {
+    const std::string short_title = Ellipsize(
+        p.cache(), header_title, screen_w - 40 - kBatteryReserve);
+    p.Text(short_title, 20, header_text_y);
+    left_end = 20 + p.Width(short_title);
+  }
+  if (!current_folder.empty()) {
+    back_rect_ = Rect{0, 0, left_end + 8, header_h - 4};
   }
   ctx.DrawBattery(screen_w - 20, header_text_y);
   canvas.fillRect(0, header_h - 4, screen_w, 4, TFT_BLACK);
@@ -189,20 +218,25 @@ void BookshelfPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
       text_x = 40;
     }
 
-    const std::string right_str = FormatBookStatus(book);
+    const std::string right_str =
+        book.is_folder ? std::string() : FormatBookStatus(book);
     const int right_w = p.Width(right_str);
     const int max_title_w =
         std::max(fs * 2, screen_w - 20 - right_w - 16 - text_x);
     const std::string short_title =
         Ellipsize(p.cache(), book.title, max_title_w);
     p.Text(short_title, text_x, title_y);
-    if (book.isLastRead) {
-      p.Text(right_str, screen_w - 20 - right_w, title_y);
-    } else {
-      p.TextGray(right_str, screen_w - 20 - right_w, title_y, kInkSecondary);
+    if (!right_str.empty()) {
+      if (book.isLastRead) {
+        p.Text(right_str, screen_w - 20 - right_w, title_y);
+      } else {
+        p.TextGray(right_str, screen_w - 20 - right_w, title_y, kInkSecondary);
+      }
     }
 
-    const std::string meta_str = FormatBookMeta(book);
+    const std::string meta_str = book.is_folder
+                                     ? core::Tr(core::Str::kFolder)
+                                     : FormatBookMeta(book);
     p.TextGray(meta_str, text_x, meta_y, kInkSecondary);
 
     const int rule_y = row.bottom() - 1;
@@ -406,7 +440,7 @@ app::Nav BookshelfPage::handleEvent(const app::Event& msg,
       if (item_rects_[i].Contains(msg.tap.x, msg.tap.y)) {
         const size_t book_idx =
             static_cast<size_t>(page_index_ * per_page) + i;
-        if (book_idx < books.size()) {
+        if (book_idx < books.size() && !books[book_idx].is_folder) {
           selected_book_ = books[book_idx].filename;
           selected_title_ = books[book_idx].title;
           action_menu_.Open(selected_title_,
@@ -455,6 +489,15 @@ app::Nav BookshelfPage::handleEvent(const app::Event& msg,
   if (footer_col == 1) return app::Nav::Root(State::SETTING);
   if (footer_col == 2) return app::Nav::Push(State::SLEEP);
 
+  if (back_rect_.Contains(x, y) && bookshelf_.leaveFolder()) {
+    page_index_ = 0;
+    selected_book_.clear();
+    selected_title_.clear();
+    bookshelf_.refresh(ctx.settings.bookshelf_sort);
+    ctx.DrawCurrentPage();
+    return app::Nav::Stay();
+  }
+
   if (ctx.storage.card_present() && sort_rect_.Contains(x, y)) {
     sort_menu_.Open(core::Tr(core::Str::kSortBy),
                     {core::Tr(core::Str::kSortRecentRead),
@@ -480,7 +523,18 @@ app::Nav BookshelfPage::handleEvent(const app::Event& msg,
     if (item_rects_[i].Contains(x, y)) {
       const size_t book_idx = static_cast<size_t>(page_index_ * per_page) + i;
       if (book_idx < books.size()) {
-        const std::string book_path = "/books/" + books[book_idx].filename;
+        const BookInfo& entry = books[book_idx];
+        if (entry.is_folder) {
+          if (bookshelf_.enterFolder(entry.filename)) {
+            page_index_ = 0;
+            selected_book_.clear();
+            selected_title_.clear();
+            bookshelf_.refresh(ctx.settings.bookshelf_sort);
+            ctx.DrawCurrentPage();
+          }
+          return app::Nav::Stay();
+        }
+        const std::string book_path = "/books/" + entry.filename;
         if (ctx.book.Open(book_path, &ctx.settings)) {
           return app::Nav::Root(State::READER);
         }

@@ -1,9 +1,9 @@
 #ifndef EXPERIMENTAL_USERS_ZHENGSHUYU_READER_INCLUDE_BOOK_READING_RECORDS_H_
 #define EXPERIMENTAL_USERS_ZHENGSHUYU_READER_INCLUDE_BOOK_READING_RECORDS_H_
 
-// Per-book files in /configs/: "<book file>.cfg" (position, bookmarks),
-// "<book file>.idx" (page index), and "<book file>.epc"/".toc" (EPUB/TOC
-// caches), named after a file in /books/.
+// Per-book files in /configs/ use the book path relative to /books. Root books
+// keep "<book file>.cfg"/".idx"/".epc"/".toc"; nested books use bounded,
+// FAT-safe hashed names in the reserved /configs/nested/ namespace.
 
 #include <cstdint>
 #include <string>
@@ -24,14 +24,18 @@ ExpiredRecordsUsage ScanExpiredReadingRecords();
 // number of files deleted.
 int RemoveExpiredReadingRecords();
 
-// Clears the reading progress (.cfg) of `filename` (under /books/), keeping
+// First line of the file at `path` (SD path), without leading/trailing spaces
+// and line ending, of any length; "" if the file is missing or empty.
+std::string ReadFirstLineTrimmed(const std::string& path);
+
+// Clears the reading progress (.cfg) of `relative_path` (under /books/), keeping
 // its page index (.idx). Also clears global.cfg and boot_to_reader.flag if
 // they point to this book.
-bool ClearBookReadingRecord(const std::string& filename);
+bool ClearBookReadingRecord(const std::string& relative_path);
 
-// Deletes /books/`filename` along with its .cfg and .idx files, and clears
+// Deletes /books/`relative_path` along with its per-book sidecars, and clears
 // global.cfg and boot_to_reader.flag if they point to this book.
-bool DeleteBookFiles(const std::string& filename);
+bool DeleteBookFiles(const std::string& relative_path);
 
 }  // namespace book
 }  // namespace reader

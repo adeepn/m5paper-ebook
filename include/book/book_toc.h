@@ -31,7 +31,8 @@ struct TocData {
   std::vector<TocEntry> entries;
 };
 
-// "/configs/<filename>.toc" and "/configs/<filename>.epc" for "/books/<name>".
+// Bounded, FAT-safe .toc/.epc paths from BookConfigPath(); root-book names
+// remain "/configs/<filename>.toc" and "/configs/<filename>.epc".
 std::string TocPathForBook(const std::string& book_path);
 std::string EpcPathForBook(const std::string& book_path);
 

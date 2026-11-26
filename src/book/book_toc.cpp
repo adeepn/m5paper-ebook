@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "book/book_path.h"
 #include "book/utf8_utils.h"
 #include "core/sd_path.h"
 #include "hal/storage.h"
@@ -181,11 +182,11 @@ bool MatchPrefixWord(const std::string& s, const char* word) {
 }  // namespace
 
 std::string TocPathForBook(const std::string& book_path) {
-  return "/configs/" + FilenameOf(book_path) + ".toc";
+  return BookConfigPath(book_path, ".toc");
 }
 
 std::string EpcPathForBook(const std::string& book_path) {
-  return "/configs/" + FilenameOf(book_path) + ".epc";
+  return BookConfigPath(book_path, ".epc");
 }
 
 std::string StripBookExtension(const std::string& filename) {

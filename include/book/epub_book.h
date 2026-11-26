@@ -19,9 +19,10 @@ namespace book {
 // Returns true if `path` ends with `.epub` (case-insensitive).
 bool IsEpubPath(const std::string& path);
 
-// Fast `<dc:title>` lookup for `Bookshelf::refresh()`. Reads cached title from
-// `/configs/<filename>.toc` when fresh, or extracts `<dc:title>` from the OPF
-// header once and caches it (`complete = false`) without unpacking chapters.
+// Fast `<dc:title>` lookup for `Bookshelf::refresh()`. Reads the cached title
+// from the book's path-keyed `.toc` when fresh, or extracts `<dc:title>` from
+// the OPF header once and caches it (`complete = false`) without unpacking
+// chapters.
 bool ResolveEpubDisplayTitle(const std::string& epub_sd_path,
                              std::string* out_title);
 

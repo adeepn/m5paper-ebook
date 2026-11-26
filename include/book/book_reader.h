@@ -73,7 +73,8 @@ class BookReader {
   // the next pagination and prepareIndex() use the new style.
   void setStyle(const reader::book::ReadingStyle& style) { style_ = style; }
   const reader::book::ReadingStyle& style() const { return style_; }
-  // Per-book state (position, bookmarks, last_read) from /configs/<book>.cfg.
+  // Per-book state (position, bookmarks, last_read) from the path-keyed
+  // /configs/<book>.cfg file.
   bool loadConfig(const std::string& book_path);
   uint32_t lastReadSeq() const { return last_read_seq_; }
   void setLastReadSeq(uint32_t seq);

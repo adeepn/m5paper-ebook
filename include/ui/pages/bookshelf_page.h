@@ -29,6 +29,7 @@ class BookshelfPage : public Page {
   int page_index_ = 0;
   std::vector<Rect> item_rects_;
   Rect sort_rect_;
+  Rect back_rect_;
   Rect prev_page_rect_;
   Rect next_page_rect_;
   ActionMenu sort_menu_;
