@@ -44,7 +44,7 @@ void UserGuidePage::paginate(app::AppContext& ctx, LGFX_Sprite& canvas) {
     std::string page_text;
     const size_t used =
         book::MeasurePage(raw + offset, len - offset, layout, p.cache(),
-                          &cursor, &filled, &page_text);
+                          &cursor, &filled, true, &page_text);
     if (used == 0) break;
     offset += used;
     pages_.push_back(std::move(page_text));

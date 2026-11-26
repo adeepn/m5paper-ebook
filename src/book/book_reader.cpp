@@ -236,6 +236,8 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
 
   uint8_t* buffer = static_cast<uint8_t*>(malloc(kChunkSize));
   if (!buffer) return;
+  size_t buffer_capacity = kChunkSize;
+  size_t chunk_size = kChunkSize;
 
   const reader::book::LayoutParams layout =
       layoutParams(cache, screen_w, screen_h);
@@ -265,7 +267,7 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
       reader::hal::ReportSdError();
       break;
     }
-    const size_t want = std::min<size_t>(kChunkSize, limit - offset);
+    const size_t want = std::min<size_t>(chunk_size, limit - offset);
     const int read_bytes = file.read(buffer, want);
     if (read_bytes <= 0) {
       reader::hal::ReportSdError();
@@ -279,9 +281,27 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
     }
     const std::string utf8 =
         reader::book::ToUtf8(buffer, end, current_encoding);
+    const bool final_input = offset + static_cast<size_t>(read_bytes) >= limit;
     const size_t used = reader::book::MeasurePage(
         reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), layout,
-        cache, &cursor, &page_filled, &page);
+        cache, &cursor, &page_filled, final_input, &page);
+    if (used == 0 && !page_filled) {
+      const size_t remaining = limit - offset;
+      const size_t next_size = std::min(remaining, chunk_size * 2);
+      if (final_input || next_size <= chunk_size) break;
+      if (next_size > buffer_capacity) {
+        uint8_t* next = static_cast<uint8_t*>(realloc(buffer, next_size));
+        if (!next) {
+          reader::hal::ReportSdError();
+          break;
+        }
+        buffer = next;
+        buffer_capacity = next_size;
+      }
+      chunk_size = next_size;
+      continue;
+    }
+    chunk_size = kChunkSize;
     offset += reader::book::RawBytesForUtf8Prefix(buffer, end,
                                                   current_encoding, used);
     // About one more page of text, so the next page turn finds most of

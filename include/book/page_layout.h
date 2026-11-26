@@ -32,6 +32,18 @@ struct LayoutCursor {
   // starts a paragraph; after a full page it tells whether the next page
   // does.
   bool paragraph_start = false;
+
+  // Wrapping state carried across chunks of one page. `wrap_pending` contains
+  // the source bytes since the latest break, allowing output to be reflowed if
+  // that word overflows in a later chunk.
+  std::string wrap_pending;
+  size_t wrap_out_size = 0;
+  int wrap_x = 0;
+  uint32_t wrap_previous = 0;
+  bool wrap_paragraph_start = false;
+  bool wrap_has_break = false;
+  bool wrap_has_previous = false;
+  bool skip_break_spaces = false;
 };
 
 // Punctuation that must not start a line (kinsoku).
@@ -54,10 +66,12 @@ bool ParseImagePageMarker(const std::string& text, uint32_t* zip_entry_index);
 //
 // If `out` is set, the text to draw is appended to it: the laid-out
 // characters without '\r', with '\n' at every line break and the indent
-// (two U+3000) at paragraph starts.
+// (two U+3000) at paragraph starts. `final_input` is true only when no text
+// follows this buffer; non-final chunks may hold back a trailing word.
 size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
                    const PageFontCache& cache, LayoutCursor* cursor,
-                   bool* page_filled, std::string* out = nullptr);
+                   bool* page_filled, bool final_input,
+                   std::string* out = nullptr);
 
 struct LineSpan {
   // Byte offset in `text` where starting MeasurePage reproduces this line and

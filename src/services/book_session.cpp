@@ -415,7 +415,7 @@ void BookSession::DrawBodyPreview(const ui::Rect& box) {
   bool filled = false;
   std::string text;
   book::MeasurePage(reinterpret_cast<const uint8_t*>(sample.data()),
-                    sample.size(), layout, cache, &cursor, &filled, &text);
+                    sample.size(), layout, cache, &cursor, &filled, true, &text);
   cache.build(text, style.font_path);
   frame_.DrawBodyText(cache, style, text, box.x, box.y, box.w, box.h);
 }

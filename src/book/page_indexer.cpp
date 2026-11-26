@@ -169,7 +169,8 @@ void PageIndexer::Stop() {
 
 size_t PageIndexer::Window(uint32_t offset, size_t want, const uint8_t** data) {
   reader::hal::CheckSdTaskInvariant("PageIndexer::Window");
-  if (!EnsureBuffer(kWindowSize)) return 0;
+  const size_t target = std::max(want, kWindowSize);
+  if (!EnsureBuffer(target)) return 0;
   if (buf_len_ == 0 || offset < buf_start_ || offset > buf_start_ + buf_len_) {
     if (::lseek(fd_, offset, SEEK_SET) < 0) {
       read_error_ = true;
@@ -186,8 +187,8 @@ size_t PageIndexer::Window(uint32_t offset, size_t want, const uint8_t** data) {
     memmove(buf_, buf_ + (offset - buf_start_), have);
     buf_start_ = offset;
     buf_len_ = have;
-    while (buf_len_ < kWindowSize && file_pos_ < file_size_) {
-      const ssize_t n = ::read(fd_, buf_ + buf_len_, kWindowSize - buf_len_);
+    while (buf_len_ < target && file_pos_ < file_size_) {
+      const ssize_t n = ::read(fd_, buf_ + buf_len_, target - buf_len_);
       if (n <= 0) {
         if (n < 0) {
           read_error_ = true;
@@ -425,24 +426,39 @@ void PageIndexer::StepForwardOnePage(const PageFontCache& cache) {
   cursor.paragraph_start = next_paragraph_start_;
   bool page_filled = false;
   uint32_t offset = scan_pos_;
+  size_t chunk_size = kChunkSize;
   while (!page_filled && offset < file_size_) {
     const uint8_t* chunk = nullptr;
-    const size_t n = Window(offset, kChunkSize, &chunk);
+    const size_t n = Window(offset, chunk_size, &chunk);
     if (n == 0) break;
 
     const size_t end = SafeChunkEnd(chunk, n, encoding_);
+    const bool final_input = offset + n >= file_size_;
     if (end == 0) {
       offset += static_cast<uint32_t>(n);
       continue;
     }
+    size_t used = 0;
     if (encoding_ == TextEncoding::UTF8) {
-      offset += static_cast<uint32_t>(
-          MeasurePage(chunk, end, layout_, cache, &cursor, &page_filled));
+      used = MeasurePage(chunk, end, layout_, cache, &cursor, &page_filled,
+                         final_input);
     } else {
       const std::string utf8 = ToUtf8(chunk, end, encoding_);
-      const size_t used = MeasurePage(
-          reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), layout_,
-          cache, &cursor, &page_filled);
+      used = MeasurePage(reinterpret_cast<const uint8_t*>(utf8.data()),
+                         utf8.size(), layout_, cache, &cursor, &page_filled,
+                         final_input);
+    }
+    if (used == 0 && !page_filled) {
+      const size_t remaining = file_size_ - offset;
+      const size_t next_size = std::min(remaining, chunk_size * 2);
+      if (final_input || next_size <= chunk_size) break;
+      chunk_size = next_size;
+      continue;
+    }
+    chunk_size = kChunkSize;
+    if (encoding_ == TextEncoding::UTF8) {
+      offset += static_cast<uint32_t>(used);
+    } else {
       offset += static_cast<uint32_t>(
           RawBytesForUtf8Prefix(chunk, end, encoding_, used));
     }
