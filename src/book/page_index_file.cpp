@@ -14,16 +14,16 @@ namespace book {
 namespace {
 
 constexpr char kMagic[4] = {'R', 'I', 'D', 'X'};
-// v4 adds non-CJK word wrapping and chunk-stable pagination; older files are
-// rebuilt.
-constexpr uint16_t kVersion = 4;
+// v5 adds language-specific hyphenation and drawing-only justification;
+// indexes built with older line-breaking rules are rebuilt.
+constexpr uint16_t kVersion = 5;
 
 // Header layout (little-endian, as written by the ESP32):
 //   char[4] magic, u16 version, u16 reserved,
 //   u32 file_size, u32 data_start, u32 font_hash,
 //   u16 font_size, u16 line_height, u16 text_w, u16 text_h,
-//   u8 encoding, u8 paragraph_indent, u8 orientation, u8 mid_book_anchor,
-//   u16 margin, u16 reserved, u32 page_count, then u32 offsets[].
+//   u8 encoding, u8 paragraph_indent, u8 hyphenate, u8 orientation,
+//   u8 mid_book_anchor, u16 margin, u16 reserved, u32 page_count, then offsets[].
 struct __attribute__((packed)) Header {
   char magic[4];
   uint16_t version;
@@ -37,6 +37,7 @@ struct __attribute__((packed)) Header {
   uint16_t text_h;
   uint8_t encoding;
   uint8_t paragraph_indent;
+  uint8_t hyphenate;
   uint8_t orientation;
   uint8_t mid_book_anchor;
   uint16_t margin;
@@ -54,7 +55,7 @@ bool IndexKey::operator==(const IndexKey& o) const {
          line_height == o.line_height && text_w == o.text_w &&
          text_h == o.text_h && encoding == o.encoding &&
          margin == o.margin && paragraph_indent == o.paragraph_indent &&
-         orientation == o.orientation;
+         hyphenate == o.hyphenate && orientation == o.orientation;
 }
 
 uint32_t HashString(const std::string& s) {
@@ -95,6 +96,7 @@ bool LoadPageIndex(const std::string& idx_path, const IndexKey& key,
     stored.encoding = h.encoding;
     stored.margin = h.margin;
     stored.paragraph_indent = h.paragraph_indent;
+    stored.hyphenate = h.hyphenate;
     stored.orientation = h.orientation;
     ok = stored == key;
   }
@@ -136,6 +138,7 @@ bool SavePageIndex(const std::string& idx_path, const IndexKey& key,
   h.encoding = key.encoding;
   h.margin = key.margin;
   h.paragraph_indent = key.paragraph_indent;
+  h.hyphenate = key.hyphenate;
   h.orientation = key.orientation;
   h.mid_book_anchor = mid_book_anchor ? 1 : 0;
   h.page_count = pages.size();

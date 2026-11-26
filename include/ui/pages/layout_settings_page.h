@@ -1,8 +1,8 @@
 #ifndef EXPERIMENTAL_USERS_ZHENGSHUYU_READER_INCLUDE_UI_PAGES_LAYOUT_SETTINGS_PAGE_H_
 #define EXPERIMENTAL_USERS_ZHENGSHUYU_READER_INCLUDE_UI_PAGES_LAYOUT_SETTINGS_PAGE_H_
 
-// 排版设置 (first reading-settings page): 正文字体, 正文字号, 行间距, 页边距,
-// 段首缩进 + 行下虚线, 阅读方向, and a live body-text preview.
+// 排版设置 (first reading-settings page): font, size, spacing, margins,
+// indent, underline, justification, hyphenation, direction, and a live preview.
 
 #include <string>
 #include <vector>
@@ -44,6 +44,8 @@ class LayoutSettingsPage : public Page {
   ValueStepper margin_stepper_;
   Rect indent_hit_;
   Rect underline_hit_;
+  Rect justify_hit_;
+  Rect hyphenate_hit_;
   Segmented orientation_;
 };
 

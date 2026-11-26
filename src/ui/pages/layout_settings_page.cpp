@@ -122,6 +122,14 @@ void LayoutSettingsPage::draw(app::AppContext& ctx, LGFX_Sprite& canvas) {
       DrawToggleItem(p, toggle_row, screen_w / 2 + kRowPaddingX / 2,
                      core::Tr(core::Str::kLineUnderline), s.line_underline);
 
+  const Rect text_layout_row = next_row();
+  DrawRowLabel(p, text_layout_row, "");
+  justify_hit_ = DrawToggleItem(p, text_layout_row, kRowPaddingX,
+                                core::Tr(core::Str::kJustify), s.justify);
+  hyphenate_hit_ =
+      DrawToggleItem(p, text_layout_row, screen_w / 2 + kRowPaddingX / 2,
+                     core::Tr(core::Str::kHyphenate), s.hyphenate);
+
   const Rect orientation_row = next_row();
   DrawRowLabel(p, orientation_row, core::Tr(core::Str::kReadingDirection));
   orientation_.Draw(p, segment_area(orientation_row), kOrientationLabels,
@@ -284,6 +292,16 @@ app::Nav LayoutSettingsPage::handleEvent(const app::Event& msg,
   }
   if (underline_hit_.Contains(x, y)) {
     ctx.SetLineUnderline(!ctx.settings.line_underline);
+    commit(ctx);
+    return app::Nav::Stay();
+  }
+  if (justify_hit_.Contains(x, y)) {
+    ctx.SetJustify(!ctx.settings.justify);
+    commit(ctx);
+    return app::Nav::Stay();
+  }
+  if (hyphenate_hit_.Contains(x, y)) {
+    ctx.SetHyphenate(!ctx.settings.hyphenate);
     commit(ctx);
     return app::Nav::Stay();
   }

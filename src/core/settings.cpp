@@ -135,6 +135,10 @@ bool Settings::Load() {
       paragraph_indent = ParseBool(value);
     } else if (key == "line_underline") {
       line_underline = ParseBool(value);
+    } else if (key == "justify") {
+      justify = ParseBool(value);
+    } else if (key == "hyphenate") {
+      hyphenate = ParseBool(value);
     } else if (key == "orientation") {
       orientation = static_cast<Orientation>(Clamp(atoi(value.c_str()), 0, 3));
     } else if (key == "full_refresh_pages") {
@@ -197,6 +201,8 @@ bool Settings::Save() const {
   fprintf(f, "margin=%d\n", margin);
   fprintf(f, "paragraph_indent=%d\n", paragraph_indent ? 1 : 0);
   fprintf(f, "line_underline=%d\n", line_underline ? 1 : 0);
+  fprintf(f, "justify=%d\n", justify ? 1 : 0);
+  fprintf(f, "hyphenate=%d\n", hyphenate ? 1 : 0);
   fprintf(f, "orientation=%d\n", static_cast<int>(orientation));
   fprintf(f, "full_refresh_pages=%d\n", full_refresh_pages);
   fprintf(f, "tap_layout=%d\n", static_cast<int>(tap_layout));

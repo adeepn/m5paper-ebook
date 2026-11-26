@@ -94,6 +94,8 @@ const char* const kStrings[static_cast<size_t>(Str::kCount)][3] = {
     {"Margin", "Поля", "页边距"},
     {"Indent", "Отступ", "段首缩进"},
     {"Underline", "Подчерк.", "行下虚线"},
+    {"Justify", "Выравн.", "两端对齐"},
+    {"Hyphenate", "Перенос", "自动断词"},
 
     // Controls settings.
     {"Full refresh", "Обновление", "全刷间隔"},
@@ -188,7 +190,7 @@ const char* const kStrings[static_cast<size_t>(Str::kCount)][3] = {
 2. Wireless transfer: starts a local WiFi hotspot. Connect a phone or computer and open the IP address shown on screen in a browser to upload and manage books (/books), fonts (/fonts, .ttf/.otf/.bin) and lock-screen images (/images, 540x960 .png/.jpg).
 
 3. Reading settings (from system settings or the reader menu), two pages switched by the bottom-right button:
-3.1 Layout: body font and size (scalable fonts 20-60px, tap the number to type), line spacing (1.0-3.0), margins (0-80px), paragraph indent, underline, four reading directions, with a live preview.
+3.1 Layout: body font and size (scalable fonts 20-60px, tap the number to type), line spacing (1.0-3.0), margins (0-80px), paragraph indent, underline, justification, hyphenation, four reading directions, with a live preview.
 3.2 Controls: full refresh interval (every N page turns), auto page turn (on/off and seconds), tap zones, swipe actions, wheel direction.
 3.3 Tap zones: three columns or a 3x3 grid; tap a zone in the sketch to cycle its action (previous page, next page, menu, refresh, none).
 3.4 Swipes: assign an action to each swipe direction.
@@ -225,7 +227,7 @@ Device frozen: if the device does not respond (for example holding the wheel for
 2. Передача по WiFi: устройство создаёт точку доступа. Подключите телефон или компьютер и откройте в браузере IP-адрес с экрана, чтобы загружать книги (/books), шрифты (/fonts, .ttf/.otf/.bin) и изображения заставки (/images, 540x960 .png/.jpg).
 
 3. Настройки чтения (из системных настроек или меню чтения), две страницы переключаются кнопкой внизу справа:
-3.1 Вёрстка: шрифт и размер текста (20-60px для векторных шрифтов, ввод числом по касанию), межстрочный интервал (1.0-3.0), поля (0-80px), абзацный отступ, подчёркивание, четыре направления чтения, предпросмотр внизу.
+3.1 Вёрстка: шрифт и размер текста (20-60px для векторных шрифтов, ввод числом по касанию), межстрочный интервал (1.0-3.0), поля (0-80px), абзацный отступ, подчёркивание, выравнивание, переносы, четыре направления чтения, предпросмотр внизу.
 3.2 Управление: интервал полного обновления (каждые N страниц), автолистание (вкл/выкл и секунды), зоны нажатий, свайпы, направление ролика.
 3.3 Зоны нажатий: три колонки или сетка 3x3; коснитесь зоны на схеме, чтобы сменить действие (предыдущая страница, следующая, меню, обновление, нет).
 3.4 Свайпы: своё действие для каждого направления.
@@ -262,7 +264,7 @@ Device frozen: if the device does not respond (for example holding the wheel for
 2. 无线传书：启动本地WiFi热点，手机或电脑连接热点后浏览器访问屏幕提示的IP地址，即可无线上传和管理书籍（/books）、字体（/fonts，支持 .ttf/.otf/.bin）及锁屏图片（/images，540x960 .png/.jpg）。
 
 3. 阅读设置（系统设置与阅读菜单均可进入），分为两页，用底栏右侧按钮切换：
-3.1 排版设置：正文字体与字号（矢量字体支持 20-60px，点击数字可直接输入）、行间距（1.0-3.0 倍）、页边距（0-80px）、段首缩进、行下虚线、四个阅读方向（↓/←/↑/→），下方实时预览排版效果。
+3.1 排版设置：正文字体与字号（矢量字体支持 20-60px，点击数字可直接输入）、行间距（1.0-3.0 倍）、页边距（0-80px）、段首缩进、行下虚线、两端对齐、自动断词、四个阅读方向（↓/←/↑/→），下方实时预览排版效果。
 3.2 操作设置：全刷间隔（每翻 N 页全刷一次以清除残影）、自动翻页（开关与间隔秒数）、点击区域、滑动操作、滚轮方向。
 3.3 点击区域：可选三栏或九宫格，点击示意图中的格子即可切换该区域的功能（上一页、下一页、菜单、全刷、无）。
 3.4 滑动操作：可分别设置向左、右、上、下滑动时的功能。

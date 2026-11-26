@@ -59,7 +59,8 @@ class FrameService {
   void DrawBattery(int right_x, int y, int battery_pct);
   void ShowPromptBox(const std::string& text);
   void DrawBodyText(PageFontCache& body_cache, const book::ReadingStyle& style,
-                    const std::string& text, int x, int y, int w, int h);
+                    const std::string& text, int x, int y, int w, int h,
+                    const std::vector<uint8_t>* wrapped_lines = nullptr);
 
 #if READER_PERF
   void DumpScreenshotPbm();

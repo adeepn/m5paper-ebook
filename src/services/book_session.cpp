@@ -387,7 +387,7 @@ void BookSession::RenderCurrentPage() {
   const book::ReadingStyle& style = reader_.style();
   fonts_.body_cache().build(text, style.font_path);
   frame_.DrawBodyText(fonts_.body_cache(), style, text, area.x, area.y, area.w,
-                      area.h);
+                      area.h, &reader_.getPageWrappedLines());
 }
 
 void BookSession::DrawReadingView(const core::Settings& settings,
@@ -410,14 +410,19 @@ void BookSession::DrawBodyPreview(const ui::Rect& box) {
   layout.font_size = cache.getFontSize();
   layout.line_height = style.LineHeight(layout.font_size);
   layout.paragraph_indent = style.paragraph_indent;
+  layout.justify = style.justify;
+  layout.hyphenate = style.hyphenate;
   book::LayoutCursor cursor;
   cursor.paragraph_start = true;
   bool filled = false;
   std::string text;
+  std::vector<uint8_t> wrapped_lines;
   book::MeasurePage(reinterpret_cast<const uint8_t*>(sample.data()),
-                    sample.size(), layout, cache, &cursor, &filled, true, &text);
+                    sample.size(), layout, cache, &cursor, &filled, true, &text,
+                    &wrapped_lines);
   cache.build(text, style.font_path);
-  frame_.DrawBodyText(cache, style, text, box.x, box.y, box.w, box.h);
+  frame_.DrawBodyText(cache, style, text, box.x, box.y, box.w, box.h,
+                      &wrapped_lines);
 }
 
 std::string BookSession::ProgressText() const {

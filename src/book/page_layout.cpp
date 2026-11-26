@@ -1,7 +1,9 @@
 #include "book/page_layout.h"
 
+#include <algorithm>
 #include <cstring>
 
+#include "book/hyphenation.h"
 #include "book/utf8_utils.h"
 
 namespace reader {
@@ -14,6 +16,23 @@ constexpr char kIndentText[] = "\xE3\x80\x80\xE3\x80\x80";
 
 void Append(std::string* out, const uint8_t* p, int bytes) {
   if (out) out->append(reinterpret_cast<const char*>(p), bytes);
+}
+
+void AppendNewline(std::string* out, std::vector<uint8_t>* wrapped_lines,
+                   bool wrapped) {
+  if (!out) return;
+  out->push_back('\n');
+  if (wrapped_lines) wrapped_lines->push_back(wrapped ? 1 : 0);
+}
+
+void ResizeOutput(std::string* out, std::vector<uint8_t>* wrapped_lines,
+                  size_t size) {
+  if (!out) return;
+  out->resize(size);
+  if (wrapped_lines) {
+    wrapped_lines->resize(
+        static_cast<size_t>(std::count(out->begin(), out->end(), '\n')));
+  }
 }
 
 // Returns the byte length of a standalone `\x1E...\n` line starting at `p`
@@ -64,11 +83,16 @@ class LineWrapState {
   void ResetLine() {
     has_break_ = false;
     has_previous_ = false;
+    has_word_ = false;
     previous_unicode_ = 0;
   }
 
   void BeforeChar(uint32_t u, const WrapCheckpoint& before) {
     const CharClass current = ClassifyChar(u);
+    if (current == CharClass::kWord && !has_word_) {
+      word_start_ = before;
+      has_word_ = true;
+    }
     if (has_previous_ &&
         ((previous_ == CharClass::kCjk && current == CharClass::kWord) ||
          (previous_ == CharClass::kWord && current == CharClass::kCjk))) {
@@ -89,6 +113,7 @@ class LineWrapState {
       last_break_ = after;
       has_break_ = true;
     }
+    if (current != CharClass::kWord) has_word_ = false;
     previous_ = current;
     previous_unicode_ = u;
     has_previous_ = true;
@@ -109,6 +134,14 @@ class LineWrapState {
     return true;
   }
 
+  bool WordStart(WrapCheckpoint* checkpoint) const {
+    if (!has_word_ || !word_start_.p) return false;
+    *checkpoint = word_start_;
+    return true;
+  }
+
+  void ResetWord() { has_word_ = false; }
+
   void RestoreBreak(const WrapCheckpoint& checkpoint) {
     last_break_ = checkpoint;
     has_break_ = true;
@@ -125,10 +158,12 @@ class LineWrapState {
 
  private:
   WrapCheckpoint last_break_{nullptr, 0, 0, nullptr, false};
+  WrapCheckpoint word_start_{nullptr, 0, 0, nullptr, false};
   CharClass previous_ = CharClass::kWord;
   uint32_t previous_unicode_ = 0;
   bool has_break_ = false;
   bool has_previous_ = false;
+  bool has_word_ = false;
 };
 
 const uint8_t* SkipBreakSpaces(const uint8_t* p, const uint8_t* end) {
@@ -142,7 +177,121 @@ const uint8_t* SkipBreakSpaces(const uint8_t* p, const uint8_t* end) {
   return p;
 }
 
+bool IsWordTokenChar(uint32_t u) {
+  return u != '\r' && u != '\n' && ClassifyChar(u) == CharClass::kWord;
+}
+
+const uint8_t* WordEnd(const uint8_t* p, const uint8_t* end) {
+  while (p < end) {
+    int bytes = 0;
+    const uint32_t u = Utf8Utils::getNextCharUnicode(p, end, bytes);
+    if (bytes == 0 || !IsWordTokenChar(u)) break;
+    p += bytes;
+  }
+  return p;
+}
+
+const uint8_t* CompleteInputPrefix(const uint8_t* text, const uint8_t* end) {
+  const uint8_t* p = text;
+  const uint8_t* word_start = nullptr;
+  size_t word_chars = 0;
+  bool in_word = false;
+  while (p < end) {
+    int bytes = 0;
+    const uint32_t u = Utf8Utils::getNextCharUnicode(p, end, bytes);
+    if (bytes == 0) {
+      ++p;
+      in_word = false;
+      continue;
+    }
+    if (IsWordTokenChar(u)) {
+      if (!in_word) {
+        word_start = p;
+        word_chars = 0;
+      }
+      ++word_chars;
+      in_word = true;
+    } else {
+      in_word = false;
+    }
+    p += bytes;
+  }
+  return in_word && word_chars <= kMaxHyphenationWordChars ? word_start : end;
+}
+
+size_t BestHyphenSplit(const uint8_t* word, const uint8_t* end, int start_x,
+                       const LayoutParams& layout,
+                       const PageFontCache& cache) {
+  size_t offsets[128];
+  const size_t count = FindHyphenationPoints(
+      word, static_cast<size_t>(end - word), offsets,
+      sizeof(offsets) / sizeof(offsets[0]));
+  const int hyphen_w = GlyphAdvance(cache, '-', layout.font_size);
+  size_t best = 0;
+  for (size_t i = 0; i < count; ++i) {
+    const int width = MeasureLineWidth(word, offsets[i], cache,
+                                       layout.font_size);
+    if (start_x + width + hyphen_w <= layout.text_w) best = offsets[i];
+  }
+  return best;
+}
+
 }  // namespace
+
+int GlyphAdvance(const PageFontCache& cache, uint32_t unicode, int font_size) {
+  const CharGlyphInfo* info = cache.getCharGlyphInfoDirect(unicode);
+  return info ? static_cast<int>(info->width)
+              : (unicode == ' ' ? font_size / 2 : font_size);
+}
+
+int MeasureLineWidth(const uint8_t* text, size_t len,
+                     const PageFontCache& cache, int font_size) {
+  const uint8_t* p = text;
+  const uint8_t* end = text + len;
+  int width = 0;
+  while (p < end) {
+    int bytes = 0;
+    const uint32_t u = Utf8Utils::getNextCharUnicode(p, end, bytes);
+    if (bytes == 0) {
+      ++p;
+      continue;
+    }
+    p += bytes;
+    if (u == 0 || u > 0xFFFF || u == '\r' || u == '\n') continue;
+    width += GlyphAdvance(cache, u, font_size);
+  }
+  return width;
+}
+
+JustificationSpacing GetJustificationSpacing(const uint8_t* text, size_t len,
+                                             int target_width,
+                                             const PageFontCache& cache,
+                                             int font_size) {
+  JustificationSpacing spacing;
+  spacing.natural_width = MeasureLineWidth(text, len, cache, font_size);
+  bool has_non_cjk = false;
+  const uint8_t* p = text;
+  const uint8_t* end = text + len;
+  while (p < end) {
+    int bytes = 0;
+    const uint32_t u = Utf8Utils::getNextCharUnicode(p, end, bytes);
+    if (bytes == 0) {
+      ++p;
+      has_non_cjk = true;
+      continue;
+    }
+    if (u == ' ') ++spacing.space_count;
+    if (!IsCjkLike(u) && u != ' ' && u != '\t' && u != '\r' && u != '\n') {
+      has_non_cjk = true;
+    }
+    p += bytes;
+  }
+  const int extra = target_width - spacing.natural_width;
+  if (!has_non_cjk || extra <= 0 || spacing.space_count == 0) return spacing;
+  spacing.extra_per_space = extra / spacing.space_count;
+  spacing.remainder = extra % spacing.space_count;
+  return spacing;
+}
 
 bool ParseImagePageMarker(const std::string& text, uint32_t* zip_entry_index) {
   constexpr size_t kPrefixLen = sizeof(kImagePagePrefix) - 1;
@@ -200,12 +349,17 @@ bool IsIndentSpace(uint32_t unicode) {
 
 size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
                    const PageFontCache& cache, LayoutCursor* cursor,
-                   bool* page_filled, bool final_input, std::string* out) {
+                   bool* page_filled, bool final_input, std::string* out,
+                   std::vector<uint8_t>* wrapped_lines) {
   const uint8_t* p = text;
   const uint8_t* end = text + len;
-  const uint8_t* page_end = p;
   const float overflow_w = layout.text_w * 1.15f;
   *page_filled = false;
+  if (layout.hyphenate && !final_input) {
+    end = CompleteInputPrefix(text, end);
+    if (end == text && len != 0) return 0;
+  }
+  const uint8_t* page_end = p;
   const bool entry_has_previous = cursor->wrap_has_previous;
   const uint32_t entry_previous = cursor->wrap_previous;
   LineWrapState wrap;
@@ -220,9 +374,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
   bool skip_break_spaces = cursor->skip_break_spaces;
 
   auto advance = [&](uint32_t u) {
-    const CharGlyphInfo* info = cache.getCharGlyphInfoDirect(u);
-    return info ? static_cast<int>(info->width)
-                : (u == ' ' ? layout.font_size / 2 : layout.font_size);
+    return GlyphAdvance(cache, u, layout.font_size);
   };
   auto commit_char = [&](uint32_t u, int bytes, int char_w) {
     const WrapCheckpoint before{p, cursor->x, out ? out->size() : 0, page_end,
@@ -246,6 +398,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
         continue;
       }
       if (q_u == '\r') {
+        wrap.ResetWord();
         q += q_bytes;
         continue;
       }
@@ -263,7 +416,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
       if (cursor->x > 0 && cursor->x + q_w > layout.text_w &&
           !(IsCjkLike(q_u) && CannotStartLine(q_u) &&
             cursor->x + q_w <= overflow_w)) {
-        if (out) out->push_back('\n');
+        AppendNewline(out, wrapped_lines, true);
         cursor->x = 0;
         cursor->y += layout.line_height;
         wrap.ResetLine();
@@ -311,7 +464,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
       continue;
     }
     if (u == '\n') {
-      if (out) out->push_back('\n');
+      AppendNewline(out, wrapped_lines, false);
       cursor->x = 0;
       cursor->y += layout.line_height;
       cursor->paragraph_start = true;
@@ -322,6 +475,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
       continue;
     }
     if (u == '\r') {
+      wrap.ResetWord();
       p += bytes;
       page_end = p;
       continue;
@@ -332,7 +486,14 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
         wrap.BreakCheckpoint(&full_checkpoint) &&
         full_checkpoint.p == nullptr &&
         !(IsCjkLike(u) && CannotStartLine(u) && cursor->x + advance(u) <= overflow_w)) {
-      if (out) out->push_back('\n');
+      ResizeOutput(out, wrapped_lines, full_checkpoint.out_size);
+      if (out) {
+        while (!out->empty() &&
+               (out->back() == ' ' || out->back() == '\t')) {
+          out->pop_back();
+        }
+      }
+      AppendNewline(out, wrapped_lines, true);
       *page_filled = true;
       break;
     }
@@ -374,17 +535,38 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
         commit_char(u, bytes, char_w);
         continue;
       } else {
+        WrapCheckpoint word_start;
+        if (layout.hyphenate && IsWordTokenChar(u) &&
+            wrap.WordStart(&word_start)) {
+          const uint8_t* word_end = WordEnd(p, end);
+          const size_t split = BestHyphenSplit(word_start.p, word_end,
+                                               word_start.x, layout, cache);
+          if (split != 0) {
+            ResizeOutput(out, wrapped_lines, word_start.out_size);
+            Append(out, word_start.p, static_cast<int>(split));
+            if (out) out->push_back('-');
+            AppendNewline(out, wrapped_lines, true);
+            p = word_start.p + split;
+            page_end = p;
+            cursor->x = 0;
+            cursor->y += layout.line_height;
+            cursor->paragraph_start = false;
+            wrap.ResetLine();
+            skip_break_spaces = false;
+            continue;
+          }
+        }
         WrapCheckpoint checkpoint;
         const bool rewind = wrap.Rewind(u, &checkpoint);
         if (rewind && checkpoint.p == nullptr) {
+          ResizeOutput(out, wrapped_lines, checkpoint.out_size);
           if (out) {
-            out->resize(checkpoint.out_size);
             while (!out->empty() &&
                    (out->back() == ' ' || out->back() == '\t')) {
               out->pop_back();
             }
-            out->push_back('\n');
           }
+          AppendNewline(out, wrapped_lines, true);
           cursor->x = 0;
           cursor->y += layout.line_height;
           cursor->paragraph_start = false;
@@ -399,14 +581,14 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
               replay_pending(text, p, &skip_leading, true) &&
               replay_pending(p, p + bytes, &skip_leading, true);
           if (!replayed) {
+            ResizeOutput(out, wrapped_lines, checkpoint.out_size);
             if (out) {
-              out->resize(checkpoint.out_size);
               while (!out->empty() &&
                      (out->back() == ' ' || out->back() == '\t')) {
                 out->pop_back();
               }
-              out->push_back('\n');
             }
+            AppendNewline(out, wrapped_lines, true);
             cursor->x = 0;
             cursor->wrap_pending.clear();
             cursor->wrap_has_break = false;
@@ -423,10 +605,10 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
           p = checkpoint.p;
           cursor->x = checkpoint.x;
           cursor->paragraph_start = checkpoint.paragraph_start;
-          if (out) out->resize(checkpoint.out_size);
+          ResizeOutput(out, wrapped_lines, checkpoint.out_size);
           page_end = checkpoint.page_end;
         }
-        if (out) out->push_back('\n');
+        AppendNewline(out, wrapped_lines, true);
         cursor->x = 0;
         cursor->y += layout.line_height;
         wrap.ResetLine();
@@ -463,7 +645,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
   if (!final_input && !*page_filled && next_line_is_full && !kinsoku_overflow &&
       wrap.BreakCheckpoint(&checkpoint)) {
     if (checkpoint.p != nullptr && checkpoint.p > text) {
-      if (out) out->resize(checkpoint.out_size);
+      ResizeOutput(out, wrapped_lines, checkpoint.out_size);
       cursor->x = checkpoint.x;
       cursor->paragraph_start = checkpoint.paragraph_start;
       cursor->wrap_out_size = checkpoint.out_size;
@@ -476,7 +658,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
     }
     if (checkpoint.p == text && (*text == ' ' || *text == '\t')) {
       const uint8_t* consumed = SkipBreakSpaces(text, end);
-      if (out) out->resize(checkpoint.out_size);
+      ResizeOutput(out, wrapped_lines, checkpoint.out_size);
       cursor->x = checkpoint.x;
       cursor->paragraph_start = checkpoint.paragraph_start;
       const uint8_t* q = text;
@@ -500,7 +682,7 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
       return consumed - text;
     }
     {
-      if (out) out->resize(checkpoint.out_size);
+      ResizeOutput(out, wrapped_lines, checkpoint.out_size);
       cursor->x = checkpoint.x;
       cursor->paragraph_start = checkpoint.paragraph_start;
       cursor->wrap_out_size = checkpoint.out_size;
@@ -536,7 +718,8 @@ size_t MeasurePage(const uint8_t* text, size_t len, const LayoutParams& layout,
     cursor->wrap_x = checkpoint.x;
     cursor->wrap_paragraph_start = checkpoint.paragraph_start;
     if (checkpoint.p == nullptr) {
-      cursor->wrap_pending.append(reinterpret_cast<const char*>(text), len);
+      cursor->wrap_pending.append(reinterpret_cast<const char*>(text),
+                                  static_cast<size_t>(end - text));
     } else {
       cursor->wrap_pending.assign(reinterpret_cast<const char*>(checkpoint.p),
                                   static_cast<size_t>(end - checkpoint.p));
@@ -563,9 +746,7 @@ void MeasureLines(const uint8_t* text, size_t len, const LayoutParams& layout,
   LineWrapState wrap;
 
   auto advance = [&](uint32_t u) {
-    const CharGlyphInfo* info = cache.getCharGlyphInfoDirect(u);
-    return info ? static_cast<int>(info->width)
-                : (u == ' ' ? layout.font_size / 2 : layout.font_size);
+    return GlyphAdvance(cache, u, layout.font_size);
   };
   auto commit_char = [&](uint32_t u, int bytes, int char_w) {
     const WrapCheckpoint before{p, x, 0, nullptr, paragraph_start};
@@ -613,6 +794,7 @@ void MeasureLines(const uint8_t* text, size_t len, const LayoutParams& layout,
       continue;
     }
     if (u == '\r') {
+      wrap.ResetWord();
       p += bytes;
       continue;
     }
@@ -636,6 +818,23 @@ void MeasureLines(const uint8_t* text, size_t len, const LayoutParams& layout,
         commit_char(u, bytes, char_w);
         continue;
       } else {
+        WrapCheckpoint word_start;
+        if (layout.hyphenate && IsWordTokenChar(u) &&
+            wrap.WordStart(&word_start)) {
+          const uint8_t* word_end = WordEnd(p, end);
+          const size_t split = BestHyphenSplit(word_start.p, word_end,
+                                               word_start.x, layout, cache);
+          if (split != 0) {
+            p = word_start.p + split;
+            x = 0;
+            paragraph_start = false;
+            const size_t start = static_cast<size_t>(p - text);
+            lines->push_back(
+                LineSpan{start, false, start != para_start_offset, false});
+            wrap.ResetLine();
+            continue;
+          }
+        }
         WrapCheckpoint checkpoint;
         if (wrap.Rewind(u, &checkpoint)) {
           p = checkpoint.p;

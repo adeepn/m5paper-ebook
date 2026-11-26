@@ -25,6 +25,7 @@ struct IndexKey {
   uint8_t encoding = 0;     // TextEncoding value.
   uint16_t margin = 0;      // ReadingStyle::margin.
   uint8_t paragraph_indent = 0;
+  uint8_t hyphenate = 0;
   uint8_t orientation = 0;  // core::Orientation value.
 
   bool operator==(const IndexKey& other) const;

@@ -28,6 +28,8 @@ struct ReadingStyle {
   int margin = 20;
   bool paragraph_indent = false;
   bool line_underline = false;
+  bool justify = true;
+  bool hyphenate = true;
   core::Orientation orientation = core::Orientation::kUp;
 
   static ReadingStyle FromSettings(const core::Settings& settings);

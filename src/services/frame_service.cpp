@@ -162,10 +162,12 @@ void FrameService::ShowPromptBox(const std::string& text) {
 void FrameService::DrawBodyText(PageFontCache& body_cache,
                                 const book::ReadingStyle& style,
                                 const std::string& text, int x, int y, int w,
-                                int h) {
+                                int h,
+                                const std::vector<uint8_t>* wrapped_lines) {
   const int fs = body_cache.getFontSize();
   const int line_h = style.LineHeight(fs);
-  ui::DrawText(canvas_, body_cache, text, x, y, line_h);
+  ui::DrawText(canvas_, body_cache, text, x, y, line_h, false, 0, w,
+               style.justify ? wrapped_lines : nullptr);
   if (style.line_underline) {
     ui::DrawLineGuides(canvas_, x, y, w, h, fs, line_h);
   }

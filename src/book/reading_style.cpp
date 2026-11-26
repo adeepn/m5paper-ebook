@@ -12,6 +12,8 @@ ReadingStyle ReadingStyle::FromSettings(const core::Settings& settings) {
   style.margin = settings.margin;
   style.paragraph_indent = settings.paragraph_indent;
   style.line_underline = settings.line_underline;
+  style.justify = settings.justify;
+  style.hyphenate = settings.hyphenate;
   style.orientation = settings.orientation;
   return style;
 }

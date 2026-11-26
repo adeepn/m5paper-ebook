@@ -32,6 +32,9 @@ class BookReader {
   bool prevPage(PageFontCache& cache, int screen_w, int screen_h);
   bool readCurrentPage(PageFontCache& cache, int screen_w, int screen_h);
   std::string getPageText() const { return current_page_text; }
+  const std::vector<uint8_t>& getPageWrappedLines() const {
+    return current_page_wrapped_lines_;
+  }
   std::string getBookPath() const { return current_book_path; }
   const std::string& getContentPath() const { return content_path_; }
   bool is_open() const { return file; }
@@ -103,6 +106,7 @@ class BookReader {
  private:
   File file;
   std::string current_page_text;
+  std::vector<uint8_t> current_page_wrapped_lines_;
   std::vector<uint32_t> page_offsets; // Stack of start offsets of visited pages
   std::vector<uint32_t> page_index;   // All page start offsets
   int current_page_index;             // Current page number

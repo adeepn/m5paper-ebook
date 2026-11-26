@@ -37,6 +37,7 @@ void BookReader::reset() {
   content_path_.clear();
   content_complete_ = true;
   current_page_text.clear();
+  current_page_wrapped_lines_.clear();
   prefetch_text_.clear();
   page_offsets.clear();
   page_index.clear();
@@ -205,6 +206,8 @@ reader::book::LayoutParams BookReader::layoutParams(const PageFontCache& cache,
   layout.font_size = cache.getFontSize();
   layout.line_height = style_.LineHeight(cache.getFontSize());
   layout.paragraph_indent = style_.paragraph_indent;
+  layout.justify = style_.justify;
+  layout.hyphenate = style_.hyphenate;
   return layout;
 }
 
@@ -230,6 +233,7 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
   PERF_SCOPE("BookReader::paginate");
   reader::hal::CheckSdTaskInvariant("BookReader::paginate");
   current_page_text.clear();
+  current_page_wrapped_lines_.clear();
   next_page_start_offset = current_page_start_offset;
   if (!file) return;
   // Opens the body font if needed; layout only reads its glyph index.
@@ -247,16 +251,9 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
     cursor.paragraph_start = startsParagraph(current_page_start_offset);
   }
 
-  uint32_t limit = file_size_;
-  if (index_complete_) {
-    if (current_page_index >= 0 &&
-        current_page_index + 1 < static_cast<int>(page_index.size()) &&
-        page_index[current_page_index] == current_page_start_offset) {
-      limit = std::min(limit, page_index[current_page_index + 1]);
-    }
-  } else if (indexer_.active()) {
-    limit = std::min(limit, indexer_.PageEndLimit(current_page_start_offset));
-  }
+  // Indexed page ends are not input limits: a break inside a word needs the
+  // following bytes to reconstruct its hyphen and wrapped-line metadata.
+  const uint32_t limit = file_size_;
 
   std::string page;
   std::string prefetch;
@@ -285,7 +282,8 @@ void BookReader::paginate(PageFontCache& cache, int screen_w, int screen_h) {
     const bool final_input = offset + static_cast<size_t>(read_bytes) >= limit;
     const size_t used = reader::book::MeasurePage(
         reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), layout,
-        cache, &cursor, &page_filled, final_input, &page);
+        cache, &cursor, &page_filled, final_input, &page,
+        &current_page_wrapped_lines_);
     if (used == 0 && !page_filled) {
       const size_t remaining = limit - offset;
       const size_t next_size = std::min(remaining, chunk_size * 2);
@@ -570,6 +568,7 @@ reader::book::IndexKey BookReader::makeIndexKey(const PageFontCache& cache,
   key.encoding = static_cast<uint8_t>(current_encoding);
   key.margin = style_.margin;
   key.paragraph_indent = style_.paragraph_indent ? 1 : 0;
+  key.hyphenate = style_.hyphenate ? 1 : 0;
   // Only portrait vs. landscape changes page breaks (text_w / text_h carry
   // the size), so the upside-down directions reuse the same index.
   key.orientation = static_cast<uint8_t>(style_.orientation) & 1;

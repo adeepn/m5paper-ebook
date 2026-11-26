@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "ui/canvas_pixels.h"
+#include "book/page_layout.h"
 #include "book/utf8_utils.h"
 
 namespace reader {
@@ -27,7 +28,8 @@ bool IsSkipped(uint32_t unicode) {
 
 void DrawText(LGFX_Sprite& canvas, PageFontCache& cache,
               const std::string& text, int x, int y, int line_height,
-              bool inverted, uint8_t fg_gray) {
+              bool inverted, uint8_t fg_gray, int text_width,
+              const std::vector<uint8_t>* wrapped_lines) {
   const CanvasPixels pixels(canvas);
   if (!pixels.valid()) return;
   const int canvas_w = pixels.width();
@@ -36,9 +38,27 @@ void DrawText(LGFX_Sprite& canvas, PageFontCache& cache,
 
   int cursor_x = x;
   int cursor_y = y;
+  size_t line_index = 0;
+  bool line_start = true;
+  book::JustificationSpacing justification;
   const uint8_t* p = reinterpret_cast<const uint8_t*>(text.c_str());
   const uint8_t* end = p + text.size();
   while (p < end) {
+    if (line_start) {
+      line_start = false;
+      if (text_width > 0 && wrapped_lines &&
+          line_index < wrapped_lines->size() &&
+          (*wrapped_lines)[line_index] != 0) {
+        const void* newline = std::memchr(p, '\n', static_cast<size_t>(end - p));
+        const uint8_t* line_end = static_cast<const uint8_t*>(newline);
+        if (!line_end) line_end = end;
+        justification = book::GetJustificationSpacing(
+            p, static_cast<size_t>(line_end - p), text_width, cache,
+            cache.getFontSize());
+      } else {
+        justification = book::JustificationSpacing{};
+      }
+    }
     int bytes = 0;
     const uint32_t unicode = Utf8Utils::getNextCharUnicode(p, end, bytes);
     if (bytes == 0) {
@@ -50,6 +70,8 @@ void DrawText(LGFX_Sprite& canvas, PageFontCache& cache,
     if (unicode == '\n') {
       cursor_x = x;
       cursor_y += line_height;
+      ++line_index;
+      line_start = true;
       continue;
     }
 
@@ -93,6 +115,13 @@ void DrawText(LGFX_Sprite& canvas, PageFontCache& cache,
       }
     }
     cursor_x += Advance(cache, u, info);
+    if (u == ' ' && justification.space_count > 0) {
+      cursor_x += justification.extra_per_space;
+      if (justification.remainder > 0) {
+        ++cursor_x;
+        --justification.remainder;
+      }
+    }
   }
 }
 
@@ -121,22 +150,9 @@ void DrawLineGuides(LGFX_Sprite& canvas, int x, int y, int w, int h,
 }
 
 int TextWidth(PageFontCache& cache, const std::string& text) {
-  int width = 0;
-  const uint8_t* p = reinterpret_cast<const uint8_t*>(text.c_str());
-  const uint8_t* end = p + text.size();
-  while (p < end) {
-    int bytes = 0;
-    const uint32_t unicode = Utf8Utils::getNextCharUnicode(p, end, bytes);
-    if (bytes == 0) {
-      p++;
-      continue;
-    }
-    p += bytes;
-    if (IsSkipped(unicode) || unicode == '\n') continue;
-    const uint16_t u = static_cast<uint16_t>(unicode);
-    width += Advance(cache, u, cache.getCharGlyphInfo(u));
-  }
-  return width;
+  return book::MeasureLineWidth(
+      reinterpret_cast<const uint8_t*>(text.data()), text.size(), cache,
+      cache.getFontSize());
 }
 
 std::string Ellipsize(PageFontCache& cache, std::string text, int max_w) {

@@ -88,6 +88,8 @@ struct AppContext {
   void SetMargin(int margin);
   void SetParagraphIndent(bool on);
   void SetLineUnderline(bool on);
+  void SetJustify(bool on);
+  void SetHyphenate(bool on);
   void SetOrientation(core::Orientation orientation);
   void SetFullRefreshPages(int pages);
 };

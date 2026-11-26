@@ -96,6 +96,10 @@ struct Settings {
   bool paragraph_indent = false;
   // Dashed line under each text line (drawing only, no layout change).
   bool line_underline = false;
+  // Stretch wrapped non-CJK lines by distributing extra width over spaces.
+  bool justify = true;
+  // Use Russian and US-English Liang patterns when words overflow a line.
+  bool hyphenate = true;
   Orientation orientation = Orientation::kUp;
   // Full (GC16) refresh every N page turns to clear ghosting.
   int full_refresh_pages = 5;

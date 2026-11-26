@@ -1,6 +1,8 @@
-// Build: c++ -std=c++17 -Wall -Wextra -pedantic -Itest/host/stubs -Iinclude src/book/page_layout.cpp src/book/utf8_utils.cpp test/host/page_layout_test.cpp -o test/host/page_layout_test && test/host/page_layout_test
+// Build: c++ -std=c++17 -Wall -Wextra -pedantic -Itest/host/stubs -Iinclude src/book/page_layout.cpp src/book/hyphenation.cpp src/book/hyphenation_data.cpp src/book/utf8_utils.cpp test/host/page_layout_test.cpp -o test/host/page_layout_test && test/host/page_layout_test
 
 #include "book/page_layout.h"
+
+#include "book/hyphenation.h"
 
 #include <iostream>
 #include <random>
@@ -62,6 +64,100 @@ void CheckStarts(const std::vector<size_t>& actual,
   ++failures;
 }
 
+void CheckHyphenationPoints(const std::string& word,
+                            const std::vector<size_t>& expected) {
+  size_t offsets[128];
+  const size_t count = reader::book::FindHyphenationPoints(
+      reinterpret_cast<const uint8_t*>(word.data()), word.size(), offsets, 128);
+  CheckStarts(std::vector<size_t>(offsets, offsets + count), expected,
+              "hyphenation points for " + word);
+}
+
+void CheckHyphenationRules() {
+  CheckHyphenationPoints("hyphenation", {2, 6});
+  CheckHyphenationPoints("Hyphenation", {2, 6});
+  CheckHyphenationPoints("extraordinary", {2, 5, 7, 9});
+  CheckHyphenationPoints("приветствие", {6, 12});
+  CheckHyphenationPoints("человек", {4, 8});
+  CheckHyphenationPoints("асбест", {4});
+  CheckHyphenationPoints("hyphenation,", {2, 6});
+  CheckHyphenationPoints("(hyphenation)", {3, 7});
+  CheckHyphenationPoints("приветствие.", {6, 12});
+  CheckHyphenationPoints("«приветствие»", {8, 14});
+  CheckHyphenationPoints("project", {});
+  CheckHyphenationPoints("present", {});
+  CheckHyphenationPoints("abc123def", {});
+  CheckHyphenationPoints("abc123def,", {});
+  CheckHyphenationPoints("123hyphenation", {});
+  CheckHyphenationPoints("hyphenation123", {});
+  CheckHyphenationPoints("NATO", {});
+  CheckHyphenationPoints("ПРИВЕТ", {});
+  CheckHyphenationPoints("abcd", {});
+  CheckHyphenationPoints("mixedслово", {});
+}
+
+void CheckJustification() {
+  const PageFontCache cache;
+  const std::string text = "a b c";
+  const auto* data = reinterpret_cast<const uint8_t*>(text.data());
+  const auto spacing = reader::book::GetJustificationSpacing(
+      data, text.size(), 63, cache, 10);
+  CheckEq(static_cast<size_t>(spacing.natural_width), size_t{50},
+          "justification natural width");
+  CheckEq(static_cast<size_t>(spacing.space_count), size_t{2},
+          "justification space count");
+  CheckEq(static_cast<size_t>(spacing.extra_per_space), size_t{6},
+          "justification distributed pixels");
+  CheckEq(static_cast<size_t>(spacing.remainder), size_t{1},
+          "justification remainder pixels");
+  CheckEq(static_cast<size_t>(spacing.natural_width +
+                              spacing.extra_per_space * spacing.space_count +
+                              spacing.remainder),
+          size_t{63}, "justified line reaches text width");
+
+  const std::string cjk = "中 文";
+  const auto* cjk_data = reinterpret_cast<const uint8_t*>(cjk.data());
+  const auto cjk_spacing = reader::book::GetJustificationSpacing(
+      cjk_data, cjk.size(), 100, cache, 10);
+  CheckEq(static_cast<size_t>(cjk_spacing.extra_per_space), size_t{0},
+          "CJK-only line is not justified");
+  CheckEq(static_cast<size_t>(cjk_spacing.remainder), size_t{0},
+          "CJK-only line has no remainder");
+
+  const std::string source = "aa bb cc\nend";
+  const auto layout = Layout(50);
+  reader::book::LayoutCursor cursor;
+  bool filled = false;
+  std::string out;
+  std::vector<uint8_t> wrapped;
+  reader::book::MeasurePage(
+      reinterpret_cast<const uint8_t*>(source.data()), source.size(), layout,
+      cache, &cursor, &filled, true, &out, &wrapped);
+  CheckEq(out, std::string("aa bb\ncc\nend"),
+          "wrap marker fixture output");
+  CheckStarts(std::vector<size_t>(wrapped.begin(), wrapped.end()), {1, 0},
+              "only wrapped lines are justified");
+}
+
+void CheckPageBoundaryLookahead() {
+  const PageFontCache cache;
+  const std::string text = "aa hyphenation tail";
+  const auto* data = reinterpret_cast<const uint8_t*>(text.data());
+  reader::book::LayoutCursor cursor;
+  bool filled = false;
+  std::string out;
+  std::vector<uint8_t> wrapped;
+  const size_t used = reader::book::MeasurePage(
+      data, text.size(), Layout(100, 10), cache, &cursor, &filled, false, &out,
+      &wrapped);
+  CheckEq(used, size_t{9}, "indexed boundary lookahead consumed length");
+  CheckEq(out, std::string("aa hyphen-\n"),
+          "indexed boundary lookahead restores hyphen");
+  Check(filled, "indexed boundary lookahead fills page");
+  CheckStarts(std::vector<size_t>(wrapped.begin(), wrapped.end()), {1},
+              "indexed boundary final line remains justified");
+}
+
 void CheckWrap(const std::string& name, const std::string& text, int width,
                const std::string& expected,
                const std::vector<size_t>& expected_starts) {
@@ -97,15 +193,28 @@ void CheckChunkedText(const std::string& name, const std::string& text,
   std::string out;
   size_t offset = 0;
   size_t steps = 0;
+  size_t grown_size = 0;
   while (offset < text.size() && steps++ < 100) {
     const size_t remaining = text.size() - offset;
-    const size_t len = remaining < chunk_size ? remaining : chunk_size;
+    const size_t requested = grown_size == 0 ? chunk_size : grown_size;
+    size_t len = remaining < requested ? remaining : requested;
+    while (len < remaining &&
+           (static_cast<unsigned char>(text[offset + len]) & 0xC0) == 0x80) {
+      ++len;
+    }
     const auto* data = reinterpret_cast<const uint8_t*>(text.data() + offset);
+    const bool final_input = offset + len == text.size();
     const size_t used = reader::book::MeasurePage(
-        data, len, layout, cache, &cursor, &filled,
-        offset + len == text.size(), &out);
-    Check(used > 0, name + " makes progress");
-    if (used == 0) break;
+        data, len, layout, cache, &cursor, &filled, final_input, &out);
+    if (used == 0) {
+      Check(!final_input, name + " final chunk makes progress");
+      if (final_input) break;
+      grown_size = len > remaining / 2 ? remaining : len * 2;
+      Check(grown_size > len, name + " grows retry window");
+      if (grown_size <= len) break;
+      continue;
+    }
+    grown_size = 0;
     offset += used;
   }
   Check(steps < 100, name + " terminates");
@@ -236,6 +345,26 @@ std::string NonWhitespace(const std::string& text) {
   return result;
 }
 
+bool ReconstructsSource(const std::string& output,
+                        const std::string& source_nonwhitespace) {
+  size_t source_index = 0;
+  for (size_t i = 0; i < output.size(); ++i) {
+    const char c = output[i];
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
+    if (c == '-' && i + 1 < output.size() && output[i + 1] == '\n' &&
+        (source_index >= source_nonwhitespace.size() ||
+         source_nonwhitespace[source_index] != '-')) {
+      continue;
+    }
+    if (source_index >= source_nonwhitespace.size() ||
+        c != source_nonwhitespace[source_index]) {
+      return false;
+    }
+    ++source_index;
+  }
+  return source_index == source_nonwhitespace.size();
+}
+
 size_t VisibleLines(const std::string& text) {
   size_t count = 0;
   bool visible = false;
@@ -266,12 +395,16 @@ bool CheckDifferentialCase(const std::string& text,
   reader::book::LayoutCursor whole_cursor;
   bool whole_filled = false;
   std::string whole_out;
+  std::vector<uint8_t> whole_wrapped;
   const size_t whole_used = reader::book::MeasurePage(
-      data, text.size(), layout, cache, &whole_cursor, &whole_filled, true, &whole_out);
+      data, text.size(), layout, cache, &whole_cursor, &whole_filled, true,
+      &whole_out, &whole_wrapped);
 
   reader::book::LayoutCursor chunk_cursor;
   bool chunk_filled = false;
   std::string chunk_out;
+  std::vector<uint8_t> chunk_wrapped;
+  std::string trace;
   size_t offset = 0;
   size_t steps = 0;
   bool retry_chunk = false;
@@ -288,7 +421,15 @@ bool CheckDifferentialCase(const std::string& text,
     const bool final_input = offset + len == text.size();
     const size_t used = reader::book::MeasurePage(
         data + offset, len, layout, cache, &chunk_cursor, &chunk_filled,
-        final_input, &chunk_out);
+        final_input, &chunk_out, &chunk_wrapped);
+    trace += "offset=" + std::to_string(offset) +
+             " len=" + std::to_string(len) + " used=" + std::to_string(used) +
+             " final=" + std::to_string(final_input) +
+             " filled=" + std::to_string(chunk_filled) +
+             " x=" + std::to_string(chunk_cursor.x) +
+             " break=" + std::to_string(chunk_cursor.wrap_has_break) +
+             " pending=" + std::to_string(chunk_cursor.wrap_pending.size()) +
+             " out=[" + chunk_out + "]\n";
     if (used > len) return fail("chunk consumed beyond input");
     if (used == 0 && !chunk_filled) {
       if (final_input) return fail("final chunk made no progress");
@@ -309,8 +450,19 @@ bool CheckDifferentialCase(const std::string& text,
     return fail("whole/chunk consumed length mismatch");
   }
   if (chunk_out != whole_out) {
-    std::cerr << "whole=[" << whole_out << "] chunk=[" << chunk_out << "]\n";
+    std::cerr << "whole=[" << whole_out << "] chunk=[" << chunk_out << "]\n"
+              << "whole_size=" << whole_out.size()
+              << " chunk_size=" << chunk_out.size()
+              << " chunk_last="
+              << (chunk_out.empty()
+                      ? -1
+                      : static_cast<unsigned char>(chunk_out.back()))
+              << "\n"
+              << trace;
     return fail("whole/chunk output mismatch");
+  }
+  if (chunk_wrapped != whole_wrapped) {
+    return fail("whole/chunk wrap metadata mismatch");
   }
   if (chunk_filled != whole_filled) return fail("whole/chunk filled mismatch");
 
@@ -330,13 +482,13 @@ bool CheckDifferentialCase(const std::string& text,
     if (VisibleLines(out) > static_cast<size_t>(max_lines)) {
       return fail("page has too many visible lines");
     }
-    covered += NonWhitespace(out);
+    covered += out;
     offset += used;
   }
   if (pages >= 100) return fail("pagination did not terminate");
   if (offset != text.size()) return fail("pagination consumed length mismatch");
-  if (covered != NonWhitespace(text)) {
-    return fail("pagination lost, duplicated, or reordered characters");
+  if (!ReconstructsSource(covered, NonWhitespace(text))) {
+    return fail("pagination source reconstruction failed");
   }
 
   auto tall_layout = layout;
@@ -377,23 +529,29 @@ bool CheckDifferentialCase(const std::string& text,
 
 void CheckDifferential() {
   constexpr size_t kCases = 3000;
-  std::mt19937 rng(0x5EED1234);
   const std::vector<std::string> tokens = {
       "aa", "bb", "word", "привет", "мир", "中", "文", "字",
-      " ", "  ", "   ", "-", "\n", "\r", "abcdefghij"};
-  for (size_t case_index = 0; case_index < kCases; ++case_index) {
-    const size_t token_count = 1 + rng() % 14;
-    std::string text;
-    for (size_t i = 0; i < token_count; ++i) {
-      text += tokens[rng() % tokens.size()];
+      " ", "  ", "   ", "-", "\n", "\r", "abcdefghij",
+      "hyphenation", "extraordinary", "приветствие", "великолепный",
+      "hyphenation,", "(extraordinary)", "приветствие."};
+  for (int hyphenate = 0; hyphenate <= 1; ++hyphenate) {
+    std::mt19937 rng(0x5EED1234);
+    for (size_t case_index = 0; case_index < kCases; ++case_index) {
+      const size_t token_count = 1 + rng() % 14;
+      std::string text;
+      for (size_t i = 0; i < token_count; ++i) {
+        text += tokens[rng() % tokens.size()];
+      }
+      auto layout = Layout(20 + 10 * (rng() % 8), 10 + 10 * (rng() % 5));
+      layout.hyphenate = hyphenate != 0;
+      if (!CheckDifferentialCase(text, layout, &rng, case_index)) {
+        ++failures;
+        return;
+      }
     }
-    const auto layout = Layout(20 + 10 * (rng() % 8), 10 + 10 * (rng() % 5));
-    if (!CheckDifferentialCase(text, layout, &rng, case_index)) {
-      ++failures;
-      return;
-    }
+    std::cout << "Differential page layout cases passed (hyphenate="
+              << hyphenate << "): " << kCases << '\n';
   }
-  std::cout << "Differential page layout cases passed: " << kCases << '\n';
 }
 
 void CheckPagination() {
@@ -467,6 +625,20 @@ int main() {
   CheckWrap("Russian words", "привет мир", 70, "привет\nмир", {0, 13});
   CheckWrap("word longer than line", "abcdefghij", 40, "abcd\nefgh\nij",
             {0, 4, 8});
+  CheckWrap("English syllable hyphenation", "hyphenation", 70,
+            "hyphen-\nation", {0, 6});
+  CheckWrap("Russian syllable hyphenation", "приветствие", 70,
+            "привет-\nствие", {0, 12});
+  CheckWrap("hyphenation after a preceding word", "aa hyphenation", 100,
+            "aa hyphen-\nation", {0, 9});
+  CheckWrap("English punctuation hyphenation", "hyphenation,", 70,
+            "hyphen-\nation,", {0, 6});
+  CheckWrap("quoted English hyphenation", "(hyphenation)", 80,
+            "(hyphen-\nation)", {0, 7});
+  CheckWrap("Russian punctuation hyphenation", "приветствие.", 70,
+            "привет-\nствие.", {0, 12});
+  CheckWrap("quoted Russian hyphenation", "«приветствие»", 80,
+            "«привет-\nствие»", {0, 14});
   CheckWrap("CJK to Latin", "中ABC", 40, "中\nABC", {0, 3});
   CheckWrap("Latin to CJK", "AB中CD", 40, "AB中\nCD", {0, 5});
   CheckWrap("CJK characters", "中文字", 40, "中文\n字", {0, 6});
@@ -491,13 +663,42 @@ int main() {
                      "aa-bbbb", 60, chunk, "aa-\nbbbb");
     CheckChunkedText("spaces spanning chunks " + std::to_string(chunk),
                      "one   two", 30, chunk, "one\ntwo");
+    CheckChunkedText("English hyphenation spanning chunks " +
+                         std::to_string(chunk),
+                     "aa hyphenation", 100, chunk, "aa hyphen-\nation");
+    CheckChunkedText("Russian hyphenation spanning chunks " +
+                         std::to_string(chunk),
+                     "приветствие", 70, chunk, "привет-\nствие");
+  }
+  const std::string overlong_word(129, 'a');
+  std::string overlong_expected;
+  for (size_t offset = 0; offset < overlong_word.size(); offset += 4) {
+    if (!overlong_expected.empty()) overlong_expected += '\n';
+    overlong_expected += overlong_word.substr(offset, 4);
+  }
+  CheckChunkedText("overlong word spanning chunks", overlong_word, 40, 7,
+                   overlong_expected);
+  {
+    const PageFontCache cache;
+    reader::book::LayoutCursor cursor;
+    bool filled = false;
+    std::string out;
+    const auto* data = reinterpret_cast<const uint8_t*>(overlong_word.data());
+    CheckEq(reader::book::MeasurePage(data, overlong_word.size(), Layout(40),
+                                      cache, &cursor, &filled, false, &out),
+            overlong_word.size(),
+            "overlong non-final word makes bounded progress");
+    CheckEq(out, overlong_expected, "overlong non-final word output");
   }
   CheckWrap("CR in break spaces", "one \r  two", 30, "one\ntwo", {0, 7});
   CheckChunkedText("CJK spanning chunks", "中ABC", 40, 3, "中\nABC");
   CheckChunkedPageBottom();
+  CheckPageBoundaryLookahead();
   CheckFinalFittingWord();
   CheckWindowGrowth();
   CheckChunkedKinsokuOverflow();
+  CheckHyphenationRules();
+  CheckJustification();
   CheckDifferential();
   CheckPagination();
   CheckPreservedBehavior();

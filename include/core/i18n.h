@@ -95,6 +95,8 @@ enum class Str : uint16_t {
   kMargin,
   kParagraphIndent,
   kLineUnderline,
+  kJustify,
+  kHyphenate,
 
   // Controls settings.
   kFullRefreshInterval,

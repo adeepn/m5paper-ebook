@@ -47,6 +47,18 @@ void AppContext::SetLineUnderline(bool on) {
   book.ApplyStyle(settings);
 }
 
+void AppContext::SetJustify(bool on) {
+  settings.justify = on;
+  book.ApplyStyle(settings);
+  book.MarkLayoutDirty();
+}
+
+void AppContext::SetHyphenate(bool on) {
+  settings.hyphenate = on;
+  book.ApplyStyle(settings);
+  book.MarkLayoutDirty();
+}
+
 void AppContext::SetOrientation(core::Orientation orientation) {
   settings.orientation = orientation;
   book.ApplyStyle(settings);
